@@ -56,7 +56,7 @@
 			platformFiltersByRelativePath = {
 				AppDelegate.swift = (ios, );
 				"Views/Components/SeasonEpisodeCard+tvOS.swift" = (tvos, );
-				Views/Components/SeasonEpisodeCard.swift = (ios, macos, xros, );
+				Views/Components/SeasonEpisodeCard.swift = (ios, macos, );
 				Views/MediaPlayer/iOS/AVMediaPlayerViewIOS.swift = (ios, );
 				Views/MediaPlayer/iOS/AVPlayerIos.swift = (ios, );
 				Views/MediaPlayer/macOS/AVMediaPlayerViewMac.swift = (macos, );
@@ -65,7 +65,7 @@
 				Views/MediaPlayer/PlayerViewControllerHost.swift = (ios, tvos, );
 				Views/MediaPlayer/tvOS/AVMediaPlayerViewTVOS.swift = (tvos, );
 				Views/MediaPlayer/tvOS/AVPlayerTvOS.swift = (tvos, );
-				Views/MediaPlayer/tvOS/MediaNavigationDestinationBuilder.swift = (ios, tvos, xros, );
+				Views/MediaPlayer/tvOS/MediaNavigationDestinationBuilder.swift = (ios, tvos, );
 				Views/MediaPlayer/tvOS/MediaNavigationMarkerBuilder.swift = (tvos, );
 				Views/MediaPlayer/tvOS/NextEpisodeProposalViewController.swift = (tvos, );
 				Views/MediaPlayer/tvOS/RelatedContentCardView.swift = (tvos, );
@@ -489,16 +489,15 @@
 		"REGISTER_APP_GROUPS" = YES;
 		SDKROOT = auto;
 		"STRING_CATALOG_GENERATE_SYMBOLS" = YES;
-		"SUPPORTED_PLATFORMS" = "appletvos appletvsimulator iphoneos iphonesimulator macosx xros xrsimulator";
+		"SUPPORTED_PLATFORMS" = "appletvos appletvsimulator iphoneos iphonesimulator macosx";
 		"SUPPORTS_MACCATALYST" = NO;
 		"SWIFT_APPROACHABLE_CONCURRENCY" = YES;
 		"SWIFT_DEFAULT_ACTOR_ISOLATION" = MainActor;
 		"SWIFT_EMIT_LOC_STRINGS" = YES;
 		"SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY" = YES;
 		"SWIFT_VERSION" = "5.0";
-		"TARGETED_DEVICE_FAMILY" = "1,2,3,7";
+		"TARGETED_DEVICE_FAMILY" = "1,2,3";
 		"TVOS_DEPLOYMENT_TARGET" = "26.0";
-		"XROS_DEPLOYMENT_TARGET" = "26.0";
 	};
 	isa = XCBuildConfiguration;
 	name = Debug;
@@ -554,16 +553,15 @@
 		"REGISTER_APP_GROUPS" = YES;
 		SDKROOT = auto;
 		"STRING_CATALOG_GENERATE_SYMBOLS" = YES;
-		"SUPPORTED_PLATFORMS" = "appletvos appletvsimulator iphoneos iphonesimulator macosx xros xrsimulator";
+		"SUPPORTED_PLATFORMS" = "appletvos appletvsimulator iphoneos iphonesimulator macosx";
 		"SUPPORTS_MACCATALYST" = NO;
 		"SWIFT_APPROACHABLE_CONCURRENCY" = YES;
 		"SWIFT_DEFAULT_ACTOR_ISOLATION" = MainActor;
 		"SWIFT_EMIT_LOC_STRINGS" = YES;
 		"SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY" = YES;
 		"SWIFT_VERSION" = "5.0";
-		"TARGETED_DEVICE_FAMILY" = "1,2,3,7";
+		"TARGETED_DEVICE_FAMILY" = "1,2,3";
 		"TVOS_DEPLOYMENT_TARGET" = "26.0";
-		"XROS_DEPLOYMENT_TARGET" = "26.0";
 	};
 	isa = XCBuildConfiguration;
 	name = Release;
