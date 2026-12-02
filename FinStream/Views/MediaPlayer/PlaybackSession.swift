@@ -28,7 +28,7 @@ import Observation
     @ObservationIgnored private var resumeGeneration = UUID()
     @ObservationIgnored private var hasReportedStart = false
     @ObservationIgnored private var lastProgressDate = Date.distantPast
-    @ObservationIgnored private var recoveryAttempted = false
+    @ObservationIgnored private var recoveryAttempts = 0
     @ObservationIgnored private var isInBackground = false
     @ObservationIgnored private var wasBackgrounded = false
 
@@ -39,7 +39,7 @@ import Observation
         durationSeconds = Double(prepared.info.mediaSource.runTimeTicks ?? prepared.item.runTimeTicks ?? 0) / 10_000_000
     }
 
-    func start(rate: Float = 1, subtitleIndex: Int? = nil) async {
+    func start(rate: Float = 1, subtitleIndex: Int? = nil, exactSeek: Bool = false) async {
         guard !isStopped else { return }
         let item = prepared.playerItem
         player.pause()
@@ -66,7 +66,11 @@ import Observation
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
         observePlayer()
-        await player.seek(to: CMTime(seconds: max(0, prepared.resumeSeconds), preferredTimescale: 600))
+        let resumeTime = CMTime(seconds: max(0, prepared.resumeSeconds), preferredTimescale: 600)
+        // Recovery must resume where playback failed; a tolerant HLS seek can
+        // land on an earlier segment boundary and replay several seconds.
+        if exactSeek { await player.seek(to: resumeTime, toleranceBefore: .zero, toleranceAfter: .zero) }
+        else { await player.seek(to: resumeTime) }
         guard !isStopped, !Task.isCancelled, player.currentItem === item else { return }
         player.rate = rate
     }
@@ -267,12 +271,14 @@ import Observation
         // resources, rather than permanently abandoning native media selection.
         guard !isInBackground, resumeTask == nil, recoveryTask == nil else { return }
         updateSelection()
-        guard case .adapted = prepared.outcome, !recoveryAttempted else {
+        guard case .adapted = prepared.outcome, recoveryAttempts < 2 else {
             errorDescription = "This video could not be played. Please try again."
             return
         }
-        recoveryAttempted = true
-        recover(mode: .original)
+        recoveryAttempts += 1
+        // Rebuild the adapted stream first: the original stream loses the
+        // WebVTT timing correction, which leaves subtitles out of sync.
+        recover(mode: recoveryAttempts == 1 ? .automatic : .original)
     }
 
     private func recover(mode: PlaybackPreparer.Mode) {
@@ -280,11 +286,14 @@ import Observation
         updateSelection()
         let savedSubtitleIndex = subtitleIndex
         let savedRate = player.timeControlStatus == .paused ? 0 : (player.rate > 0 ? player.rate : player.defaultRate)
+        // `currentSeconds` updates once a second; the player's clock is fresher.
+        let playerSeconds = player.currentTime().seconds
+        let resumeSeconds = playerSeconds.isFinite ? max(currentSeconds, playerSeconds) : currentSeconds
         recoveryTask = Task { [weak self] in
             guard let self else { return }
             defer { self.recoveryTask = nil }
             do {
-                let replacement = try await PlaybackPreparer.prepare(for: self.prepared.item, preferredLanguage: self.audioLanguage, audioIndex: self.audioIndex, resumeSeconds: self.currentSeconds, context: self.prepared.context, mode: mode)
+                let replacement = try await PlaybackPreparer.prepare(for: self.prepared.item, preferredLanguage: self.audioLanguage, audioIndex: self.audioIndex, resumeSeconds: resumeSeconds, context: self.prepared.context, mode: mode)
                 guard !self.isStopped, !self.isInBackground, !Task.isCancelled else { replacement.discard(); return }
                 if self.hasReportedStart, let context = self.prepared.context {
                     let snapshot = self.reportState()
@@ -302,7 +311,7 @@ import Observation
                 self.prepared = replacement
                 self.currentSeconds = replacement.resumeSeconds
                 self.errorDescription = nil
-                await self.start(rate: savedRate, subtitleIndex: savedSubtitleIndex)
+                await self.start(rate: savedRate, subtitleIndex: savedSubtitleIndex, exactSeek: true)
             } catch {
                 guard !self.isStopped, !Task.isCancelled else { return }
                 self.errorDescription = "This video could not be played. Please try again."
