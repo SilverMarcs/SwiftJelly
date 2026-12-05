@@ -3,6 +3,7 @@ import JellyfinAPI
 
 struct MovieDetailView: View {
     @State private var vm: MovieDetailViewModel
+    @State private var seerRequests = SeerLibraryRequestViewModel()
 
     init(item: BaseItemDto) {
         self._vm = State(initialValue: MovieDetailViewModel(item: item))
@@ -20,11 +21,14 @@ struct MovieDetailView: View {
                 SimilarItemsView(item: vm.movie)
             }
         } heroView: {
-            MovieDetailHeroView(vm: vm)
+            MovieDetailHeroView(vm: vm, seerRequests: seerRequests)
         }
         .environment(\.refresh, vm.refresh)
         .task {
             await vm.refresh()
+        }
+        .task(id: vm.movie.id) {
+            await seerRequests.load(for: vm.movie)
         }
         .refreshToolbar {
             await vm.refresh()

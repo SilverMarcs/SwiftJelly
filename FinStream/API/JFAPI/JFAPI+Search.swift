@@ -10,7 +10,8 @@ extension JFAPI {
         let context = try getAPIContext()
         var parameters = Paths.GetItemsByUserIDParameters()
         parameters.enableUserData = true
-        parameters.fields = .MinimumFields
+        // Provider IDs are needed to match results against Seer (TMDB) items.
+        parameters.fields = .MinimumFields + [.providerIDs]
         parameters.includeItemTypes = [.movie, .series]
         parameters.isRecursive = true
         parameters.limit = 15

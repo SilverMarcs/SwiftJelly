@@ -37,7 +37,7 @@ extension SeerAPI {
                 if let libraryItem = request.media.jellyfinMediaID.flatMap({ libraryItems[$0] }) {
                     group.addTask { (request.id, libraryItem) }
                 } else {
-                    group.addTask { (request.id, await mediaItem(for: request)) }
+                    group.addTask { (request.id, await unlinkedItem(for: request)) }
                 }
             }
 
@@ -49,6 +49,13 @@ extension SeerAPI {
                 items[request.id].map { SeerRequestItem(request: request, item: $0) }
             }
         }
+    }
+
+    /// Resolves a request without a valid Jellyfin link: the library item if it can be matched by TMDB ID, otherwise the Seer item.
+    private static func unlinkedItem(for request: SeerMediaRequest) async -> BaseItemDto? {
+        guard let seerItem = await mediaItem(for: request) else { return nil }
+        guard let reference = request.reference, request.media.mayBeInLibrary else { return seerItem }
+        return await SeerLibraryResolver.searchLibrary(for: reference, title: seerItem.name) ?? seerItem
     }
 
     private static func mediaItem(for request: SeerMediaRequest) async -> BaseItemDto? {

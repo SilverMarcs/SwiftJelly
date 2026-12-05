@@ -3,7 +3,7 @@ import JellyfinAPI
 
 struct ShowDetailView: View {
     @State private var vm: ShowDetailViewModel
-    @State private var seerRequests = SeerSeriesRequestViewModel()
+    @State private var seerRequests = SeerLibraryRequestViewModel()
     
     init(item: BaseItemDto) {
         self._vm = State(initialValue: ShowDetailViewModel(item: item))
@@ -27,7 +27,7 @@ struct ShowDetailView: View {
                 SimilarItemsView(item: vm.show)
             }
         } heroView: {
-            ShowDetailHeroView(vm: vm)
+            ShowDetailHeroView(vm: vm, seerRequests: seerRequests)
         }
         .environment(\.refresh, vm.refreshAll)
         .task {

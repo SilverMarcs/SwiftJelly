@@ -3,6 +3,7 @@ import JellyfinAPI
 
 struct ShowDetailHeroView: View {
     let vm: ShowDetailViewModel
+    let seerRequests: SeerLibraryRequestViewModel
 
     var body: some View {
         HeroBackdropView(item: vm.show) {
@@ -20,7 +21,7 @@ struct ShowDetailHeroView: View {
             }
             .environment(\.refresh, vm.refreshAll)
         } logoAccessory: {
-            SeerLibraryProcessingChip(item: vm.show)
+            SeerLibraryProcessingChip(model: seerRequests)
         }
     }
 }

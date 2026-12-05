@@ -36,12 +36,17 @@ struct SeerRequestsShelf: View {
     private func load() async {
         do {
             let loadedItems = try await SeerAPI.userRequestItems()
+            // A cancelled load (e.g. while navigating back) resolves no items; keep the current ones instead of hiding the shelf.
+            guard !Task.isCancelled else { return }
             withAnimation {
                 items.update(with: loadedItems)
             }
         } catch {
-            items = []
+            guard !Task.isCancelled else { return }
             print("Error loading Seer requests: \(error)")
+            if !hasResolvedItems {
+                items = []
+            }
         }
         hasLoaded = true
     }

@@ -37,6 +37,26 @@ final class SeerRequestViewModel {
         seasons.filter { SeerRequestState(status: mediaInfo?.status(forSeason: $0.seasonNumber)) == .requestable }
     }
 
+    var downloadProgress: SeerDownloadProgress? {
+        mediaInfo?.downloadProgress
+    }
+
+    /// Whether the item is being fetched: downloads are active, or Seer reports the item or one of its seasons as processing.
+    var isProcessing: Bool {
+        downloadProgress != nil
+            || mediaInfo?.status == .processing
+            || seasons.contains { mediaInfo?.status(forSeason: $0.seasonNumber) == .processing }
+    }
+
+    /// Re-fetches the request state periodically while the item is processing so download progress stays current.
+    func pollWhileProcessing() async {
+        while isProcessing, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled else { return }
+            await load()
+        }
+    }
+
     func apply(mediaInfo: SeerMediaInfo?, seasons: [SeerSeasonSummary]) {
         self.mediaInfo = mediaInfo
         self.seasons = seasons

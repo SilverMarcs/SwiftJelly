@@ -8,23 +8,18 @@
 import SwiftUI
 import JellyfinAPI
 
-/// Shows the Seer processing chip for a Jellyfin library item while Seer reports active downloads for it.
+/// Shows the Seer processing chip for a Jellyfin library item while Seer reports it (or one of its seasons) as processing.
 struct SeerLibraryProcessingChip: View {
-    let item: BaseItemDto
-
-    @State private var vm = SeerLibraryProgressViewModel()
+    let model: SeerLibraryRequestViewModel
 
     var body: some View {
         Group {
-            if let progress = vm.downloadProgress {
-                SeerProcessingChip(progress: progress)
+            if model.isProcessing {
+                SeerProcessingChip(progress: model.requestModel?.downloadProgress)
             }
         }
-        .task(id: item.id) {
-            await vm.load(for: item)
-        }
-        .task(id: vm.downloadProgress != nil) {
-            await vm.pollWhileDownloading()
+        .task(id: model.isProcessing) {
+            await model.pollWhileProcessing()
         }
     }
 }

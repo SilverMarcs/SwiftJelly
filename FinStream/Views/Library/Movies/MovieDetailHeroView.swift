@@ -3,6 +3,7 @@ import JellyfinAPI
 
 struct MovieDetailHeroView: View {
     let vm: MovieDetailViewModel
+    let seerRequests: SeerLibraryRequestViewModel
 
     var body: some View {
         HeroBackdropView(item: vm.movie) {
@@ -17,7 +18,7 @@ struct MovieDetailHeroView: View {
             }
             .environment(\.refresh, vm.refresh)
         } logoAccessory: {
-            SeerLibraryProcessingChip(item: vm.movie)
+            SeerLibraryProcessingChip(model: seerRequests)
         }
     }
 }

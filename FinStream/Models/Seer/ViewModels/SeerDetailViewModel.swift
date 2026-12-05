@@ -47,7 +47,7 @@ final class SeerDetailViewModel {
                 }
             }
             errorMessage = nil
-            libraryItem = await SeerLibraryResolver.libraryItem(for: requestModel.mediaInfo)
+            libraryItem = await SeerLibraryResolver.libraryItem(for: reference, mediaInfo: requestModel.mediaInfo, title: item.name)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -69,12 +69,11 @@ final class SeerDetailViewModel {
     }
 
     var downloadProgress: SeerDownloadProgress? {
-        requestModel.mediaInfo?.downloadProgress
+        requestModel.downloadProgress
     }
 
-    /// Whether the item is being fetched: either downloads are active or Seer reports it as processing.
     var isProcessing: Bool {
-        downloadProgress != nil || requestModel.mediaInfo?.status == .processing
+        requestModel.isProcessing
     }
 
     /// Re-fetches the item periodically while it is processing so download progress stays current.

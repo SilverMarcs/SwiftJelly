@@ -39,8 +39,13 @@ final class SearchViewModel {
         let (jellyfin, seer) = await (jellyfinResults, seerResults)
         guard !Task.isCancelled else { return }
 
+        // Drop Seer results already present in the Jellyfin results, matched by Seer's linked Jellyfin ID or by TMDB ID.
         let jellyfinIDs = Set(jellyfin.compactMap(\.id))
+        let jellyfinReferences = Set(jellyfin.compactMap(\.tmdbReference))
         let remainingSeer = seer.filter { result in
+            if let reference = result.reference, jellyfinReferences.contains(reference) {
+                return false
+            }
             guard let jellyfinMediaID = result.mediaInfo?.jellyfinMediaID else { return true }
             return !jellyfinIDs.contains(jellyfinMediaID)
         }
