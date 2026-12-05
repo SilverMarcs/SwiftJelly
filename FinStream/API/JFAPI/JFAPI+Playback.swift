@@ -109,6 +109,18 @@ extension JFAPI {
         catch { playbackLogger.error("Playback stop report failed: \(String(describing: type(of: error)), privacy: .public)") }
     }
 
+    /// Jellyfin kills an HLS transcode after 60 s without a ping and deletes its
+    /// segments. Progress reports only ping their own session ID, and segment
+    /// requests stop pinging once AVPlayer cancels one that was still waiting
+    /// for ffmpeg (Jellyfin then never decrements its active request count).
+    static func pingPlaybackSessions(context: APIContext, sessionIDs: [String]) async {
+        for id in Set(sessionIDs) {
+            let request = Request<Void>(path: "/Sessions/Playing/Ping", method: .post, query: [("playSessionId", id)])
+            do { _ = try await context.client.send(request) }
+            catch { playbackLogger.error("Playback ping failed: \(String(describing: type(of: error)), privacy: .public)") }
+        }
+    }
+
     static func stopPlaybackEncodings(context: APIContext, sessionIDs: [String]) async {
         for id in Set(sessionIDs) {
             let request = Request<Void>(path: "/Videos/ActiveEncodings", method: .delete, query: [("deviceId", context.server.id), ("playSessionId", id)])

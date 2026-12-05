@@ -25,6 +25,7 @@ import Observation
     @ObservationIgnored private var recoveryTask: Task<Void, Never>?
     @ObservationIgnored private var resumeTask: Task<Void, Never>?
     @ObservationIgnored private var metadataTask: Task<Void, Never>?
+    @ObservationIgnored private var keepAliveTask: Task<Void, Never>?
     @ObservationIgnored private var resumeGeneration = UUID()
     @ObservationIgnored private var hasReportedStart = false
     @ObservationIgnored private var lastProgressDate = Date.distantPast
@@ -66,6 +67,7 @@ import Observation
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
         observePlayer()
+        startKeepAlive()
         let resumeTime = CMTime(seconds: max(0, prepared.resumeSeconds), preferredTimescale: 600)
         // Recovery must resume where playback failed; a tolerant HLS seek can
         // land on an earlier segment boundary and replay several seconds.
@@ -114,6 +116,7 @@ import Observation
         isStopped = true
         recoveryTask?.cancel()
         resumeTask?.cancel()
+        keepAliveTask?.cancel()
         removeObservers()
         if player.currentItem === prepared.playerItem {
             player.pause()
@@ -133,6 +136,23 @@ import Observation
     }
 
     func finishStopping() async { await reportTask?.value }
+
+    /// A killed server transcode restarts at the keyframe before the requested
+    /// segment when video is stream-copied, so the new segments overlap the old
+    /// ones: video and audio replay a second or two and subtitles drift. Keep
+    /// every encoding of the current stream alive, including while paused.
+    private func startKeepAlive() {
+        guard keepAliveTask == nil else { return }
+        keepAliveTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(20)) } catch { return }
+                guard let self, !self.isStopped, let context = self.prepared.context else { return }
+                // Let Jellyfin reclaim the jobs of a stream that failed for good.
+                guard self.errorDescription == nil else { continue }
+                await JFAPI.pingPlaybackSessions(context: context, sessionIDs: self.prepared.encodingSessionIDs)
+            }
+        }
+    }
 
     func didEnterBackground() {
         guard !isStopped else { return }
