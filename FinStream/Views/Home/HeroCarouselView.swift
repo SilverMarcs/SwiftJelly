@@ -37,6 +37,10 @@ struct HeroCarouselView: View {
     @FocusState private var playButtonFocused: Bool
     @State private var navigationButtonToRetain: HeroCarouselNavigationButton?
     @FocusState private var focusedNavigationButton: HeroCarouselNavigationButton?
+    /// When focus last moved onto or off Play or an arrow; see `handleEdgeMove`.
+    @State private var actionFocusMovedAt = Date.distantPast
+    /// A focus change this recent came from the same press that `handleEdgeMove` receives.
+    private static let focusMoveSettleInterval: TimeInterval = 0.05
     #endif
 
     private var currentIndex: Int {
@@ -353,6 +357,9 @@ struct HeroCarouselView: View {
                 )
             }
         }
+        .onMoveCommand(perform: handleEdgeMove)
+        .onChange(of: playButtonFocused) { actionFocusMovedAt = .now }
+        .onChange(of: focusedNavigationButton) { actionFocusMovedAt = .now }
         #else
         actions()
         #endif
@@ -410,6 +417,25 @@ struct HeroCarouselView: View {
             scrolledID = items[destinationIndex].id
         }
         retainNavigationFocus(on: navigationButtonToRetain(preferred: button, afterMovingTo: destinationIndex))
+    }
+
+    /// Pressing past either end of the action row pages the carousel: right on Next shows the
+    /// next slide, left on Play the previous one. Select on the arrows still works too.
+    private func handleEdgeMove(_ direction: MoveCommandDirection) {
+        // The focus engine moves focus before delivering the command, so a press that just
+        // landed on Play or Next must not also page.
+        guard Date.now.timeIntervalSince(actionFocusMovedAt) > Self.focusMoveSettleInterval else { return }
+
+        switch direction {
+        case .right where focusedNavigationButton == .next:
+            navigate(using: .next)
+        case .left where playButtonFocused && currentIndex > 0:
+            scrollToPrevious()
+            // The hero is rebuilt for the new item, so put focus back on its Play button.
+            focusPlayButton()
+        default:
+            break
+        }
     }
 
     private func navigationButtonToRetain(

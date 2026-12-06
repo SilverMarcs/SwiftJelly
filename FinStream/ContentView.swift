@@ -57,7 +57,7 @@ struct ContentView: View {
                     libraryTabs()
                 }
             }
-            .profileSidebarHeader()
+            .profileSidebarAccessory()
             .onChange(of: selectedTab) { _, newTab in
                 if newTab == .search {
                     searchFocusRequest += 1
@@ -208,7 +208,7 @@ struct ContentView: View {
 
 private extension View {
     @ViewBuilder
-    func profileSidebarHeader() -> some View {
+    func profileSidebarAccessory() -> some View {
         #if os(tvOS)
         if #available(tvOS 27.0, *) {
             tabViewSidebarHeader {
@@ -221,9 +221,11 @@ private extension View {
             self
         }
         #else
-        tabViewSidebarHeader {
+        // Pinned to the bottom of the iPad and Mac sidebar, below the tabs.
+        tabViewSidebarBottomBar {
             ProfileSidebarButton()
-            Spacer()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
         }
         #endif
     }

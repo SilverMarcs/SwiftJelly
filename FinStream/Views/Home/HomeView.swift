@@ -16,24 +16,29 @@ struct HomeView: View {
     @State private var showScrollEffect = false
 #if os(tvOS)
     @State private var belowFold = false
-    @State private var scrollOffset: CGFloat = 0
+    /// Read only by the backdrop, so scrolling doesn't re-run this body every frame.
+    @State private var heroScrollOffset = HeroScrollOffset()
     @State private var heroBackdropItem: BaseItemDto?
 #endif
 
     var body: some View {
 #if os(tvOS)
+        let showcaseHeight = HeroLayoutMetrics.height()
         ZStack(alignment: .top) {
             HeroParallaxBackground(
                 item: heroBackdropItem,
-                scrollOffset: scrollOffset,
-                showcaseHeight: HeroLayoutMetrics.height()
+                scrollOffset: heroScrollOffset,
+                showcaseHeight: showcaseHeight
             )
 
             scrollContent
                 .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top
+                    // Clamped to the hero: past it the backdrop is fully faded, so scrolling
+                    // between shelves below produces no updates at all.
+                    let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                    return min(max(offset, 0), showcaseHeight)
                 } action: { _, newValue in
-                    scrollOffset = newValue
+                    heroScrollOffset.value = newValue
                 }
         }
         .ignoresSafeArea(edges: .top)
@@ -84,7 +89,12 @@ struct HomeView: View {
         .scrollEdgeEffectHidden(showScrollEffect, for: .top)
         .ignoresSafeArea(edges: .top)
         .scrollClipDisabled()
+        #if os(tvOS)
+        // The navigation bar is hidden on tvOS, so a changing title only adds work at the fold.
+        .navigationTitle("Home")
+        #else
         .navigationTitle(showScrollEffect ? "" : "Home")
+        #endif
         .platformNavigationToolbar()
         #if os(macOS)
         .toolbarBackgroundVisibility(showScrollEffect ? .hidden : .automatic, for: .windowToolbar)

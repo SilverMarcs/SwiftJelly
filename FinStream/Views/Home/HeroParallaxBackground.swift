@@ -10,9 +10,19 @@ import SwiftUI
 import JellyfinAPI
 import SwiftMediaViewer
 
+/// The Home scroll offset. `HomeView` clamps it to `0...showcaseHeight`.
+///
+/// A reference type so only the views that read `offset` update on every scroll frame. Held as
+/// `@State` in `HomeView`, it would re-run the whole Home body, and every shelf in it, per frame.
+@MainActor
+@Observable
+final class HeroScrollOffset {
+    var value: CGFloat = 0
+}
+
 struct HeroParallaxBackground: View {
     let item: BaseItemDto?
-    let scrollOffset: CGFloat
+    let scrollOffset: HeroScrollOffset
     let showcaseHeight: CGFloat
 
     private let parallaxFactor: CGFloat = 0.35
@@ -20,12 +30,14 @@ struct HeroParallaxBackground: View {
     private let overscan: CGFloat = 320
 
     var body: some View {
-        GeometryReader { proxy in
-            let progress = max(0, scrollOffset)
-            let fade = 1 - min(1, progress / showcaseHeight)
+        let progress = scrollOffset.value
+        let fade = 1 - progress / showcaseHeight
 
+        GeometryReader { proxy in
             ZStack(alignment: .top) {
                 if let item, let url = ImageURLProvider.imageURL(for: item, type: .backdrop) {
+                    // The image and gradient fade separately: one opacity over both would render
+                    // the full-screen pair offscreen on every scroll frame.
                     CachedAsyncImage(url: url, targetSize: 1920)
                         .scaledToFill()
                         .frame(
@@ -34,6 +46,7 @@ struct HeroParallaxBackground: View {
                             alignment: .top
                         )
                         .clipped()
+                        .opacity(fade)
                         .overlay {
                             LinearGradient(
                                 gradient: Gradient(stops: [
@@ -44,9 +57,9 @@ struct HeroParallaxBackground: View {
                                 startPoint: .bottom,
                                 endPoint: .top
                             )
+                            .opacity(fade)
                         }
                         .offset(y: -progress * parallaxFactor)
-                        .opacity(fade)
                         .id(url)
                         .transition(.opacity)
                 }
