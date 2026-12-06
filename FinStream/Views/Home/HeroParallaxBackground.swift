@@ -22,6 +22,8 @@ final class HeroScrollOffset {
 
 struct HeroParallaxBackground: View {
     let item: BaseItemDto?
+    /// Whether the last page change went forward; picks the side the new artwork enters from.
+    let forward: Bool
     let scrollOffset: HeroScrollOffset
     let showcaseHeight: CGFloat
 
@@ -61,14 +63,17 @@ struct HeroParallaxBackground: View {
                         }
                         .offset(y: -progress * parallaxFactor)
                         .id(url)
-                        .transition(.opacity)
+                        .transition(.asymmetric(
+                            insertion: .offset(x: forward ? 240 : -240).combined(with: .opacity),
+                            removal: .opacity
+                        ))
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
             .clipped()
         }
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.5), value: item?.id)
+        .animation(.smooth(duration: 0.6), value: item?.id)
     }
 }
 #endif

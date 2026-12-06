@@ -19,6 +19,7 @@ struct HomeView: View {
     /// Read only by the backdrop, so scrolling doesn't re-run this body every frame.
     @State private var heroScrollOffset = HeroScrollOffset()
     @State private var heroBackdropItem: BaseItemDto?
+    @State private var heroPagesForward = true
 #endif
 
     var body: some View {
@@ -27,6 +28,7 @@ struct HomeView: View {
         ZStack(alignment: .top) {
             HeroParallaxBackground(
                 item: heroBackdropItem,
+                forward: heroPagesForward,
                 scrollOffset: heroScrollOffset,
                 showcaseHeight: showcaseHeight
             )
@@ -54,7 +56,8 @@ struct HomeView: View {
                 HomeHeroView(
                     showScrollEffect: $showScrollEffect,
                     belowFold: $belowFold,
-                    backdropItem: $heroBackdropItem
+                    backdropItem: $heroBackdropItem,
+                    pagesForward: $heroPagesForward
                 )
                 #else
                 HomeHeroView(showScrollEffect: $showScrollEffect)

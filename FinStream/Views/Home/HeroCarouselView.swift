@@ -15,6 +15,9 @@ struct HeroCarouselView: View {
     #if os(tvOS)
     @Binding var belowFold: Bool
     @Binding var backdropItem: BaseItemDto?
+    /// Whether the last page change went forward. The hero and the backdrop behind it both
+    /// enter from that side.
+    @Binding var pagesForward: Bool
     #endif
 
     @State private var scrolledID: String?
@@ -37,10 +40,8 @@ struct HeroCarouselView: View {
     @FocusState private var playButtonFocused: Bool
     @State private var navigationButtonToRetain: HeroCarouselNavigationButton?
     @FocusState private var focusedNavigationButton: HeroCarouselNavigationButton?
-    /// When focus last moved onto or off Play or an arrow; see `handleEdgeMove`.
-    @State private var actionFocusMovedAt = Date.distantPast
-    /// A focus change this recent came from the same press that `handleEdgeMove` receives.
-    private static let focusMoveSettleInterval: TimeInterval = 0.05
+    /// The invisible target past either end of the action row; see `pageEdge`.
+    @FocusState private var focusedPageEdge: HeroCarouselNavigationButton?
     #endif
 
     private var currentIndex: Int {
@@ -193,7 +194,7 @@ struct HeroCarouselView: View {
                     #endif
                 }
                 .id(activeItem.id)
-                .transition(.opacity)
+                .transition(heroTransition)
             }
         }
         #if os(tvOS)
@@ -247,6 +248,18 @@ struct HeroCarouselView: View {
             startAutoScroll()
         }
         #if os(tvOS)
+        .onChange(of: focusedPageEdge) { _, edge in
+            switch edge {
+            case .next:
+                navigate(using: .next)
+            case .previous:
+                scrollToPrevious()
+                // The hero is rebuilt for the new item, so put focus back on its Play button.
+                focusPlayButton()
+            case nil:
+                break
+            }
+        }
         .onChange(of: belowFold) { _, isBelow in
             // Fold snapping moves the viewport but not focus, so pull focus back onto the hero.
             if !isBelow { focusPlayButton() }
@@ -270,17 +283,36 @@ struct HeroCarouselView: View {
     }
 
     private func scrollToPrevious() {
-        guard currentIndex > 0 else { return }
-        withAnimation(.easeInOut(duration: 0.6)) {
-            scrolledID = items[currentIndex - 1].id
-        }
+        showItem(at: currentIndex - 1)
     }
 
     private func scrollToNext() {
-        guard currentIndex < items.count - 1 else { return }
-        withAnimation(.easeInOut(duration: 0.6)) {
-            scrolledID = items[currentIndex + 1].id
+        showItem(at: currentIndex + 1)
+    }
+
+    /// Pages to an item. `forward` defaults to the index order; the auto-scroll wrap from the last
+    /// item to the first passes `true`.
+    private func showItem(at index: Int, forward: Bool? = nil) {
+        guard items.indices.contains(index), index != currentIndex else { return }
+        #if os(tvOS)
+        pagesForward = forward ?? (index > currentIndex)
+        #endif
+        withAnimation(.smooth(duration: 0.6)) {
+            scrolledID = items[index].id
         }
+    }
+
+    private var heroTransition: AnyTransition {
+        #if os(tvOS)
+        // The incoming title and buttons drift in from the side being paged towards while the
+        // outgoing ones fade, like the Apple TV app.
+        .asymmetric(
+            insertion: .offset(x: pagesForward ? 80 : -80).combined(with: .opacity),
+            removal: .opacity
+        )
+        #else
+        .opacity
+        #endif
     }
 
     private func startAutoScroll() {
@@ -295,9 +327,7 @@ struct HeroCarouselView: View {
                 guard belowFold else { continue }
                 #endif
                 let nextIndex = (currentIndex + 1) % items.count
-                withAnimation(.easeInOut(duration: 0.6)) {
-                    scrolledID = items[nextIndex].id
-                }
+                showItem(at: nextIndex, forward: true)
 
                 #if os(tvOS)
                 if let focusedNavigationButton {
@@ -344,22 +374,29 @@ struct HeroCarouselView: View {
     @ViewBuilder
     private func heroActionRow<Actions: View>(@ViewBuilder actions: () -> Actions) -> some View {
         #if os(tvOS)
-        HStack(spacing: 15) {
-            actions()
+        HStack(spacing: 0) {
+            if currentIndex > 0 {
+                pageEdge(.previous, reachable: playButtonFocused)
+            }
 
-            if items.count > 1 {
-                HeroCarouselNavigationButtons(
-                    focusedButton: $focusedNavigationButton,
-                    showsPrevious: currentIndex > 0,
-                    showsNext: currentIndex < items.count - 1,
-                    showPrevious: { navigate(using: .previous) },
-                    showNext: { navigate(using: .next) }
-                )
+            HStack(spacing: 15) {
+                actions()
+
+                if items.count > 1 {
+                    HeroCarouselNavigationButtons(
+                        focusedButton: $focusedNavigationButton,
+                        showsPrevious: currentIndex > 0,
+                        showsNext: currentIndex < items.count - 1,
+                        showPrevious: { navigate(using: .previous) },
+                        showNext: { navigate(using: .next) }
+                    )
+                }
+            }
+
+            if currentIndex < items.count - 1 {
+                pageEdge(.next, reachable: focusedNavigationButton == .next)
             }
         }
-        .onMoveCommand(perform: handleEdgeMove)
-        .onChange(of: playButtonFocused) { actionFocusMovedAt = .now }
-        .onChange(of: focusedNavigationButton) { actionFocusMovedAt = .now }
         #else
         actions()
         #endif
@@ -413,29 +450,20 @@ struct HeroCarouselView: View {
             destinationIndex = currentIndex + 1
         }
 
-        withAnimation(.easeInOut(duration: 0.6)) {
-            scrolledID = items[destinationIndex].id
-        }
+        showItem(at: destinationIndex)
         retainNavigationFocus(on: navigationButtonToRetain(preferred: button, afterMovingTo: destinationIndex))
     }
 
-    /// Pressing past either end of the action row pages the carousel: right on Next shows the
-    /// next slide, left on Play the previous one. Select on the arrows still works too.
-    private func handleEdgeMove(_ direction: MoveCommandDirection) {
-        // The focus engine moves focus before delivering the command, so a press that just
-        // landed on Play or Next must not also page.
-        guard Date.now.timeIntervalSince(actionFocusMovedAt) > Self.focusMoveSettleInterval else { return }
-
-        switch direction {
-        case .right where focusedNavigationButton == .next:
-            navigate(using: .next)
-        case .left where playButtonFocused && currentIndex > 0:
-            scrollToPrevious()
-            // The hero is rebuilt for the new item, so put focus back on its Play button.
-            focusPlayButton()
-        default:
-            break
-        }
+    /// An invisible focus target past one end of the action row. Moving onto it pages the
+    /// carousel: right from Next shows the next slide, left from Play the previous one.
+    ///
+    /// It only takes focus while its neighbouring button has it, so the move that lands on Next or
+    /// Play never pages, and focus coming up from the shelves can't land on it.
+    private func pageEdge(_ edge: HeroCarouselNavigationButton, reachable: Bool) -> some View {
+        Color.clear
+            .frame(width: 1, height: 60)
+            .focusable(reachable || focusedPageEdge == edge)
+            .focused($focusedPageEdge, equals: edge)
     }
 
     private func navigationButtonToRetain(

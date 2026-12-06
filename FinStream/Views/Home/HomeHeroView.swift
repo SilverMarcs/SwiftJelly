@@ -16,13 +16,14 @@ struct HomeHeroView: View {
     #if os(tvOS)
     @Binding var belowFold: Bool
     @Binding var backdropItem: BaseItemDto?
+    @Binding var pagesForward: Bool
     #endif
 
     var body: some View {
         Group {
             if !viewModel.items.isEmpty {
                 #if os(tvOS)
-                HeroCarouselView(items: $viewModel.items, belowFold: $belowFold, backdropItem: $backdropItem)
+                HeroCarouselView(items: $viewModel.items, belowFold: $belowFold, backdropItem: $backdropItem, pagesForward: $pagesForward)
                 #else
                 HeroCarouselView(items: $viewModel.items)
                 #endif
