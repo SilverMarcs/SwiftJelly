@@ -27,7 +27,7 @@ struct PortraitImageView<Placeholder: View>: View {
     
     private var imageURL: URL? {
         if let item {
-            ImageURLProvider.imageURL(for: item, type: .primary)
+            ImageURLProvider.imageURL(for: item, type: .primary, maxWidth: 400)
         } else {
             nil
         }

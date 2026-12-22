@@ -40,7 +40,7 @@ struct LandscapeImageView<Placeholder: View>: View {
     private var imageURL: URL? {
         if let item {
             ImageURLProvider.imageURL(for: item, type: .thumb)
-                ?? ImageURLProvider.imageURL(for: item, type: .backdrop)
+                ?? ImageURLProvider.imageURL(for: item, type: .backdrop, maxWidth: 600)
                 ?? ImageURLProvider.imageURL(for: item, type: .primary)
         } else {
             nil

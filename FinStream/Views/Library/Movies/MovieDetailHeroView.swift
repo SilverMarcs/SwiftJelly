@@ -11,11 +11,12 @@ struct MovieDetailHeroView: View {
                 usesGlassContainer: false,
                 infoItem: nil,
                 markPlayedItem: vm.movie,
-                favoriteItem: vm.movie
+                favoriteItem: vm.movie,
+                applyUserData: vm.applyUserData
             ) {
                 MoviePlayButton(item: vm.movie)
             }
-            .environment(\.refresh, vm.refresh)
+            .environment(\.refresh, vm.refreshProgress)
         }
     }
 }

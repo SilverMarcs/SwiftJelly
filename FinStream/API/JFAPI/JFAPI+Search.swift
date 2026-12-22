@@ -10,13 +10,13 @@ extension JFAPI {
         let context = try getAPIContext()
         var parameters = Paths.GetItemsByUserIDParameters()
         parameters.enableUserData = true
-        parameters.fields = .MinimumFields
+        parameters.fields = .cardFields
         parameters.includeItemTypes = [.movie, .series]
         parameters.isRecursive = true
         parameters.limit = 15
         parameters.searchTerm = query
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        return try await send(request).items ?? []
+        return try await send(request, context: context).items ?? []
     }
     
     /// Search for persons (actors, directors, etc.) with a query string
@@ -30,6 +30,6 @@ extension JFAPI {
         parameters.enableImages = true
         parameters.userID = context.userID
         let request = Paths.getPersons(parameters: parameters)
-        return try await send(request).items ?? []
+        return try await send(request, context: context).items ?? []
     }
 }

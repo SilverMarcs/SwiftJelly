@@ -37,7 +37,9 @@ final class HomeHeroViewModel {
 
             for await (source, result) in group where !result.isEmpty {
                 withAnimation { items = result }
+                #if os(tvOS)
                 TopShelfCache.save(items: result)
+                #endif
                 if source == .trending {
                     group.cancelAll()
                     break

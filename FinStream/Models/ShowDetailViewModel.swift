@@ -2,24 +2,29 @@ import Foundation
 import JellyfinAPI
 import SwiftUI
 
-struct EpisodeItem {
-    var episodeItem: BaseItemDto?
-}
-
 @MainActor
 @Observable
 class ShowDetailViewModel {
-    private static var episodesPlaceholder: [ViewListItem<BaseItemDto>] = withPlaceholderItems(size: 6)
+    private static let episodesPlaceholder: [ViewListItem<BaseItemDto>] = withPlaceholderItems(size: 6)
     
     // Input
     private(set) var show: BaseItemDto
+
+    func applyUserData(_ data: UserItemDataDto) {
+        show.userData = data
+    }
     
     // Seasons / Episodes
     private(set) var seasons: [BaseItemDto] = []
-    var selectedSeason: BaseItemDto? = nil
+    private(set) var selectedSeason: BaseItemDto?
     
     private(set) var episodes: [ViewListItem] = episodesPlaceholder
-    private var allEpisodes: [String: [BaseItemDto]] = [:]
+    private var episodesBySeason: [String: [BaseItemDto]] = [:]
+    private(set) var episodeRequestID = UUID()
+    private var progressID = UUID()
+    private var refreshID = UUID()
+    private let carousel: Bool
+    private let seriesID: String
      
     // Next Episode / play button
     private(set) var nextEpisode: BaseItemDto? = nil
@@ -49,247 +54,186 @@ class ShowDetailViewModel {
     }
 
     var canMarkSelectedSeasonWatched: Bool {
-        !isLoadingEpisodes && !isMarkingSeasonWatched && episodes.contains { $0.base != nil }
+        !isLoadingEpisodes && !isMarkingSeasonWatched && hasResolvedEpisodes
     }
 
     private(set) var isMarkingSeasonWatched = false
     var seasonWatchError: String?
 
+    init(item: BaseItemDto, carousel: Bool = false) {
+        self.show = item
+        self.carousel = carousel
+        self.seriesID = (item.type == .episode ? item.seriesID : nil) ?? item.id ?? ""
+    }
+
+    func refreshAll() async {
+        guard !seriesID.isEmpty else { return }
+        if carousel {
+            await refreshProgress()
+            return
+        }
+        let token = UUID()
+        refreshID = token
+        episodesBySeason.removeAll()
+        async let detail: Void = loadShowDetail(token: token)
+        await refreshProgress(refreshEpisodes: true)
+        await detail
+    }
+
+    private func loadShowDetail(token: UUID) async {
+        do {
+            let initialFavorite = show.userData?.isFavorite
+            var updated = try await JFAPI.loadItem(by: seriesID)
+            guard token == refreshID, !Task.isCancelled else { return }
+            if initialFavorite != show.userData?.isFavorite {
+                updated.userData = show.userData
+            }
+            show = updated
+        } catch {
+            print("Reload show failed: \(error)")
+        }
+    }
+
+    private func refreshProgress(refreshEpisodes: Bool = false) async {
+        let token = UUID()
+        progressID = token
+        isLoading = true
+        defer {
+            if token == progressID {
+                isLoading = false
+                hasResolvedNextEpisode = true
+            }
+        }
+        let initialSelection = selectedSeason?.id
+        async let resume = try? JFAPI.loadResumableEpisode(seriesID: seriesID)
+        async let upcoming = try? JFAPI.loadNextUpItems(limit: 1, seriesID: seriesID)
+        async let summaries = seasonSummaries()
+
+        var target = await resume
+        if target == nil { target = await upcoming?.first }
+        guard token == progressID, !Task.isCancelled else { return }
+
+        // The play action needs only the episode. Season summaries can finish independently.
+        if let target {
+            withAnimation { nextEpisode = target }
+            isLoading = false
+            hasResolvedNextEpisode = true
+        }
+        let loaded = await summaries
+        guard token == progressID, !Task.isCancelled else { return }
+        if let loaded { seasons = loaded }
+        if target == nil {
+            target = await fallbackEpisode()
+            guard token == progressID, !Task.isCancelled else { return }
+            withAnimation { nextEpisode = target }
+        }
+        guard !carousel else { return }
+        let current = seasons.first { $0.id == selectedSeason?.id }
+        let preferred = seasons.first { $0.id == target?.seasonID }
+        // Keep the picker stable during a watched action or a manual season change.
+        let keepSelection = !refreshEpisodes || initialSelection != selectedSeason?.id
+        selectSeason((keepSelection ? current : preferred) ?? current ?? preferred ?? seasons.first,
+                     reload: refreshEpisodes)
+    }
+
+    private func seasonSummaries() async -> [BaseItemDto]? {
+        guard !carousel else { return nil }
+        return try? await JFAPI.loadSeasons(for: BaseItemDto(id: seriesID))
+            .sorted { ($0.indexNumber ?? 0) < ($1.indexNumber ?? 0) }
+    }
+
+    // Resume and Next Up may both be empty for untouched or fully watched shows.
+    // Resolve only the first unfinished season (or the final season for a replay).
+    private func fallbackEpisode() async -> BaseItemDto? {
+        let unfinished = seasons.first {
+            if let count = $0.userData?.unplayedItemCount { return count > 0 }
+            return $0.userData?.isPlayed != true
+        }
+        if let id = (unfinished ?? seasons.last)?.id,
+           let items = try? await loadEpisodes(seasonID: id) {
+            let unwatched = items.filter { $0.userData?.isPlayed != true && ($0.playbackProgress ?? 0) < 0.95 }
+            if let episode = unwatched.first(where: { ($0.userData?.playbackPositionTicks ?? 0) > 0 })
+                ?? unwatched.first ?? items.last {
+                return episode
+            }
+        }
+        guard !Task.isCancelled else { return nil }
+        return try? await JFAPI.loadFirstEpisode(seriesID: seriesID)
+    }
+
+    func selectSeason(_ season: BaseItemDto?, reload: Bool = false) {
+        let changed = selectedSeason?.id != season?.id
+        selectedSeason = season
+        guard changed || reload else { return }
+        if changed { episodes = season == nil ? [] : Self.episodesPlaceholder }
+        isLoadingEpisodes = season != nil
+        episodeRequestID = UUID()
+    }
+
+    private func loadEpisodes(seasonID: String) async throws -> [BaseItemDto] {
+        if let cached = episodesBySeason[seasonID] { return cached }
+        let token = refreshID
+        let items = try await JFAPI.loadEpisodes(for: BaseItemDto(id: seriesID), seasonID: seasonID)
+            .sorted { ($0.indexNumber ?? 0) < ($1.indexNumber ?? 0) }
+        try Task.checkCancellation()
+        guard token == refreshID else { throw CancellationError() }
+        episodesBySeason[seasonID] = items
+        return items
+    }
+
+    func updateEpisodesForSelectedSeason() async {
+        guard let id = selectedSeason?.id else { return }
+        let request = episodeRequestID
+        let loaded = try? await loadEpisodes(seasonID: id)
+        guard !Task.isCancelled, request == episodeRequestID else { return }
+        isLoadingEpisodes = false
+        if let loaded {
+            episodes = loaded.map { ViewListItem(id: $0.id ?? UUID().uuidString, base: $0) }
+        } else if !hasResolvedEpisodes {
+            episodes = []
+        }
+    }
+
+    private var hasResolvedEpisodes: Bool { episodes.contains { $0.base != nil } }
+
+    private func applyEpisodeData(_ data: UserItemDataDto, episode: BaseItemDto) {
+        if let index = episodes.firstIndex(where: { $0.base?.id == episode.id }) {
+            episodes[index].base?.userData = data
+        }
+        if let id = episode.seasonID, let index = episodesBySeason[id]?.firstIndex(where: { $0.id == episode.id }) {
+            episodesBySeason[id]?[index].userData = data
+        }
+        if nextEpisode?.id == episode.id { nextEpisode?.userData = data }
+    }
+
+    func markEpisodePlayed(_ episode: BaseItemDto) async {
+        do {
+            let server = JFAPI.dataManager.server
+            let data = try await JFAPI.toggleItemPlayedStatus(item: episode)
+            guard server == JFAPI.dataManager.server else { return }
+            applyEpisodeData(data, episode: episode)
+            await refreshProgress()
+        } catch {
+            print("Toggle played failed: \(error)")
+        }
+    }
+
     func markSelectedSeasonWatched() async {
         guard canMarkSelectedSeasonWatched else { return }
-        let season = selectedSeason
-        let episodeIDs = episodes.compactMap { $0.base?.id }
         isMarkingSeasonWatched = true
         defer { isMarkingSeasonWatched = false }
+        let server = JFAPI.dataManager.server
         do {
-            for id in episodeIDs {
-                try await JFAPI.markItemPlayed(itemId: id)
+            for episode in episodes.compactMap({ $0.base }) where episode.userData?.isPlayed != true {
+                guard server == JFAPI.dataManager.server else { return }
+                guard let id = episode.id else { continue }
+                let data = try await JFAPI.markItemPlayed(itemId: id)
+                applyEpisodeData(data, episode: episode)
             }
         } catch {
             seasonWatchError = "Some episodes could not be marked as watched. Please try again."
         }
-        await refreshAll()
-        if let season = seasons.first(where: { $0.id == season?.id }) {
-            selectedSeason = season
-            await updateEpisodesForSelectedSeason()
-        }
-    }
-    
-    init(item: BaseItemDto) {
-        self.show = item
-    }
-
-    // refreshes everything: show metadata, seasons, episodes, next episode
-    func refreshAll() async {
-        isLoading = true
-        defer { isLoading = false }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.loadShowDetail() }
-            group.addTask { await self.loadQuickNextEpisode() }
-            group.addTask { await self.loadSeasonsAndEpisodes() }
-        }
-    }
-    
-    // Quick load just the next episode for hero/play button (no seasons/episodes)
-    func loadQuickNextEpisode() async {
-        isLoading = true
-        defer {
-            isLoading = false
-            hasResolvedNextEpisode = true
-        }
-
-        do {
-            let seriesID = show.type == .episode ? (show.seriesID ?? show.id ?? "") : (show.id ?? "")
-            guard !seriesID.isEmpty else { return }
-
-            if let resumed = try await JFAPI.loadResumeItems(limit: 10, parentID: seriesID)
-                .sorted(by: { activityDate(for: $0) > activityDate(for: $1) })
-                .first(where: { $0.type == .episode }) {
-                withAnimation {
-                    nextEpisode = resumed
-                }
-
-                await autoSelectSeasonAndEpisode()
-                return
-            }
-
-            // Try NextUp API as backup
-            if let nextUp = try await JFAPI.loadNextUpItems(limit: 1, seriesID: seriesID).first {
-                withAnimation {
-                    nextEpisode = nextUp
-                }
-                await autoSelectSeasonAndEpisode()
-                return
-            }
-
-            if allEpisodes.count > 0 {
-                await computeNextEpisode()
-            }
-
-            if nextEpisode == nil, let firstEpisode = try await JFAPI.loadFirstEpisode(seriesID: seriesID) {
-                withAnimation {
-                    nextEpisode = firstEpisode
-                }
-            }
-        } catch {
-            print("Quick next episode load failed: \(error)")
-        }
-    }
-    
-    func autoSelectSeasonAndEpisode() async {
-        if let ne = nextEpisode, let sid = ne.seasonID, let targetSeason = seasons.first(where: { $0.id == sid }) {
-            if selectedSeason?.id != targetSeason.id {
-                selectedSeason = targetSeason
-
-                await updateEpisodesForSelectedSeason()
-            }
-        }
-    }
-    
-    func updateEpisodesForSelectedSeason() async {
-        guard let selectedSeason else { episodes = ShowDetailViewModel.episodesPlaceholder; return }
-        let sid = selectedSeason.id ?? ""
-
-        if let eps = allEpisodes[sid] {
-            episodes = Self.makeWrappers(eps)
-            isLoadingEpisodes = false
-        } else {
-            // Episodes for this season haven't loaded yet — keep placeholders.
-            episodes = ShowDetailViewModel.episodesPlaceholder
-            isLoadingEpisodes = true
-        }
-    }
-
-    private static func makeWrappers(_ eps: [BaseItemDto]) -> [ViewListItem<BaseItemDto>] {
-        eps.map { ViewListItem(id: $0.id ?? UUID().uuidString, base: $0) }
-    }
-    
-    func markEpisodePlayed(_ episode: BaseItemDto) async {
-        do {
-            try await JFAPI.toggleItemPlayedStatus(item: episode)
-            await loadSeasonsAndEpisodes()
-        } catch { 
-            print("Toggle played failed: \(error)") 
-        }
-    }
-    
-    // loads show metadata like genre studios etc
-    func loadShowDetail() async {
-        do {
-            let itemId = show.type == .episode ? (show.seriesID ?? show.id ?? "") : (show.id ?? "")
-            guard !itemId.isEmpty else { return }
-            show = try await JFAPI.loadItem(by: itemId)
-        } catch { 
-            print("Reload show failed: \(error)") 
-        }
-    }
-    
-    // Loads seasons first, then fetches episodes for every season in parallel.
-    // Each season's episodes populate as soon as they arrive; the selected
-    // season's episode list updates live.
-    func loadSeasonsAndEpisodes() async {
-        isLoadingEpisodes = true
-        let seriesID = show.type == .episode ? (show.seriesID ?? show.id ?? "") : (show.id ?? "")
-        guard !seriesID.isEmpty else { isLoadingEpisodes = false; return }
-        var seriesShow = show
-        if show.type == .episode { seriesShow = BaseItemDto(); seriesShow.id = seriesID }
-
-        let loadedSeasons: [BaseItemDto]
-        do {
-            loadedSeasons = try await JFAPI.loadSeasons(for: seriesShow)
-                .sorted { ($0.indexNumber ?? 0) < ($1.indexNumber ?? 0) }
-        } catch {
-            seasons = []
-            episodes.update(with: (0..<10).map { _ in BaseItemDto() })
-            allEpisodes = [:]
-            isLoadingEpisodes = false
-            return
-        }
-
-        seasons = loadedSeasons
-        allEpisodes = [:]
-        await autoSelectSeasonAndEpisode()
-        if selectedSeason == nil, let first = loadedSeasons.first {
-            selectedSeason = first
-            await updateEpisodesForSelectedSeason()
-        }
-
-        await withTaskGroup(of: (String, [BaseItemDto]).self) { group in
-            for season in loadedSeasons {
-                guard let sid = season.id, !sid.isEmpty else { continue }
-                group.addTask {
-                    let eps = (try? await JFAPI.loadEpisodes(for: seriesShow, seasonID: sid)) ?? []
-                    return (sid, eps.sorted { ($0.indexNumber ?? 0) < ($1.indexNumber ?? 0) })
-                }
-            }
-            for await (sid, eps) in group {
-                allEpisodes[sid] = eps
-                if selectedSeason?.id == sid {
-                    episodes = Self.makeWrappers(eps)
-                    isLoadingEpisodes = false
-                }
-            }
-        }
-
-        isLoadingEpisodes = false
-
-        if nextEpisode == nil {
-            await computeNextEpisode()
-        }
-        await autoSelectSeasonAndEpisode()
-    }
-    
-    private func computeNextEpisode() async {
-        var computed: BaseItemDto? = nil
-        
-        let sortedSeasons = seasons
-        for season in sortedSeasons {
-            let sid = season.id ?? ""
-            let sortedEpisodes = allEpisodes[sid] ?? []
-            
-            // Prefer in-progress but not finished
-            if let inProgress = sortedEpisodes.first(where: { ep in
-                let hasProgress = (ep.userData?.playbackPositionTicks ?? 0) > 0
-                let isFullyWatched = ep.userData?.isPlayed == true || (ep.playbackProgress ?? 0) >= 0.95
-                return hasProgress && !isFullyWatched
-            }) {
-                computed = inProgress
-                break
-            }
-            
-            // First fully-unwatched
-            if let firstUnwatched = sortedEpisodes.first(where: { ep in
-                let isWatched = ep.userData?.isPlayed == true || (ep.playbackProgress ?? 0) >= 0.95
-                return !isWatched
-            }) {
-                computed = firstUnwatched
-                break
-            }
-        }
-        
-        // All watched: choose last episode of last season
-        if computed == nil, let lastSeason = sortedSeasons.last {
-            let sid = lastSeason.id ?? ""
-            computed = allEpisodes[sid]?.last
-        }
-        
-        // Single animated assignment
-        withAnimation {
-            nextEpisode = computed
-            isLoading = false
-        }
-        hasResolvedNextEpisode = true
-
-        await autoSelectSeasonAndEpisode()
-    }
-    
-    private func activityDate(for item: BaseItemDto) -> Date {
-        if let played = item.userData?.lastPlayedDate {
-            return played
-        }
-        if let ticks = item.userData?.playbackPositionTicks, ticks > 0 {
-            return Date()
-        }
-        return item.premiereDate ?? item.dateCreated ?? .distantPast
+        guard server == JFAPI.dataManager.server else { return }
+        await refreshProgress()
     }
 }

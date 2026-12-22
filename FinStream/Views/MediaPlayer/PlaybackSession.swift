@@ -22,6 +22,8 @@ import Observation
     @ObservationIgnored private var statusObserver: NSKeyValueObservation?
     @ObservationIgnored private var controlObserver: NSKeyValueObservation?
     @ObservationIgnored private var reportTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingProgress: PlaybackProgressInfo?
+    @ObservationIgnored private var isReportingProgress = false
     @ObservationIgnored private var recoveryTask: Task<Void, Never>?
     @ObservationIgnored private var resumeTask: Task<Void, Never>?
     @ObservationIgnored private var metadataTask: Task<Void, Never>?
@@ -114,6 +116,7 @@ import Observation
         guard !isStopped else { return }
         let snapshot = reportState()
         isStopped = true
+        pendingProgress = nil
         recoveryTask?.cancel()
         resumeTask?.cancel()
         keepAliveTask?.cancel()
@@ -131,7 +134,8 @@ import Observation
             await priorReport?.value
             guard let context else { return }
             if reported { await JFAPI.reportPlaybackStopped(context: context, state: snapshot) }
-            await JFAPI.stopPlaybackEncodings(context: context, sessionIDs: ids)
+            // The UI only needs the stop report. Cleanup uses this session’s captured IDs.
+            Task { await JFAPI.stopPlaybackEncodings(context: context, sessionIDs: ids) }
         }
     }
 
@@ -202,12 +206,25 @@ import Observation
 
     func reportProgress() async {
         guard !isStopped, hasReportedStart, let context = prepared.context else { return }
-        let snapshot = reportState()
-        let priorReport = reportTask
+        pendingProgress = reportState()
         lastProgressDate = .now
+        if isReportingProgress {
+            await reportTask?.value
+            return
+        }
+
+        // Keep only the newest position while start or a previous progress request is in flight.
+        // A final stop snapshot supersedes any unsent progress for that player item.
+        isReportingProgress = true
+        let item = prepared.playerItem
+        let priorReport = reportTask
         let task = Task {
             await priorReport?.value
-            await JFAPI.reportPlaybackProgress(context: context, state: snapshot)
+            while prepared.playerItem === item, let snapshot = pendingProgress {
+                pendingProgress = nil
+                await JFAPI.reportPlaybackProgress(context: context, state: snapshot)
+            }
+            if prepared.playerItem === item { isReportingProgress = false }
         }
         reportTask = task
         await task.value
@@ -324,6 +341,8 @@ import Observation
                     }
                 }
                 self.hasReportedStart = false
+                self.pendingProgress = nil
+                self.isReportingProgress = false
                 self.audioIndex = nil
                 self.subtitleIndex = nil
                 self.removeObservers()

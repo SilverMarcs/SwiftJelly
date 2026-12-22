@@ -71,7 +71,7 @@ class FilteredMediaViewModel {
         let context = try JFAPI.getAPIContext()
         var parameters = Paths.GetItemsByUserIDParameters()
         parameters.enableUserData = true
-        parameters.fields = .MinimumFields
+        parameters.fields = .cardFields
         
         // Apply sort option
         switch sortOption {
@@ -156,6 +156,6 @@ class FilteredMediaViewModel {
         }
         
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        return try await JFAPI.send(request).items ?? []
+        return try await JFAPI.send(request, context: context).items ?? []
     }
 }

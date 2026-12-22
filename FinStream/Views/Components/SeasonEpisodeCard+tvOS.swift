@@ -18,8 +18,8 @@ import SwiftUI
 import JellyfinAPI
 
 struct SeasonEpisodeCard: View {
-    @Environment(\.refresh) var refresh
     let item: ViewListItem<BaseItemDto>
+    var markEpisodePlayed: (BaseItemDto) async -> Void
     var focusedEpisodeID: FocusState<String?>.Binding? = nil
     @FocusState private var localEpisodeID: String?
 
@@ -62,8 +62,7 @@ struct SeasonEpisodeCard: View {
                 if let episodeItem = item.base {
                     Button {
                         Task {
-                            try? await JFAPI.toggleItemPlayedStatus(item: episodeItem)
-                            await refresh()
+                            await markEpisodePlayed(episodeItem)
                         }
                     } label: {
                         Label(
@@ -151,5 +150,5 @@ private struct DescriptionCardButtonStyle: ButtonStyle {
 }
 
 #Preview {
-    SeasonEpisodeCard(item: ViewListItem(id: "test", base: BaseItemDto(indexNumber: 12, parentIndexNumber: 5, runTimeTicks: 30000, userData: UserItemDataDto(playbackPositionTicks: 1300, isPlayed: true))))
+    SeasonEpisodeCard(item: ViewListItem(id: "test", base: BaseItemDto(indexNumber: 12, parentIndexNumber: 5, runTimeTicks: 30000, userData: UserItemDataDto(playbackPositionTicks: 1300, isPlayed: true))), markEpisodePlayed: { _ in })
 }

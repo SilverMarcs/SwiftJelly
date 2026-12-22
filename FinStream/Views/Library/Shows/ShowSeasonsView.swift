@@ -12,10 +12,10 @@ struct ShowSeasonsView: View {
             HorizontalShelf(spacing: episodeSpacing) {
                 ForEach(vm.episodes) { episode in
                     #if os(tvOS)
-                    SeasonEpisodeCard(item: episode, focusedEpisodeID: $focusedEpisodeID)
+                    SeasonEpisodeCard(item: episode, markEpisodePlayed: vm.markEpisodePlayed, focusedEpisodeID: $focusedEpisodeID)
                         .id(episode.id)
                     #else
-                    SeasonEpisodeCard(item: episode)
+                    SeasonEpisodeCard(item: episode, markEpisodePlayed: vm.markEpisodePlayed)
                         .id(episode.id)
                     #endif
                 }
@@ -28,7 +28,7 @@ struct ShowSeasonsView: View {
             #endif
         }
         .environment(\.isInSeasonView, true)
-        .task(id: vm.selectedSeason) {
+        .task(id: vm.episodeRequestID) {
             await vm.updateEpisodesForSelectedSeason()
         }
         .task(id: vm.episodeScrollTargetID) {
@@ -74,7 +74,7 @@ struct ShowSeasonsView: View {
             get: { vm.selectedSeason },
             set: { newValue in
                 hasUserSelectedSeason = true
-                vm.selectedSeason = newValue
+                vm.selectSeason(newValue)
             }
         )
     }

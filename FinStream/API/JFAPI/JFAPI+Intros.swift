@@ -30,7 +30,6 @@ extension JFAPI {
             query: [("userId", context.userID)]
         )
         
-        let response = try await context.client.send(request)
-        return response.value.items ?? []
+        return try await send(request, context: context).items ?? []
     }
 }

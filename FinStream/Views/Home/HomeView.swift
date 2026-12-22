@@ -13,6 +13,7 @@ enum FocusField {
 }
 
 struct HomeView: View {
+    @State private var genres = HomeGenres()
     @State private var showScrollEffect = false
 #if os(tvOS)
     @State private var belowFold = false
@@ -69,7 +70,7 @@ struct HomeView: View {
                     try await JFAPI.loadFavoriteItems(limit: 15)
                 }
 
-                GenreCarouselView()
+                GenreCarouselView(genres: genres)
 
                 MediaShelf(header: "Recently Added Movies", filter: .recentlyAdded(.movie)) {
                     try await JFAPI.loadLatestMediaInLibrary(limit: 15, itemTypes: [.movie])
@@ -98,6 +99,10 @@ struct HomeView: View {
         #else
         .navigationTitle(showScrollEffect ? "" : "Home")
         #endif
+        // Start before the lazy stack brings the genre row on screen.
+        .task(id: DataManager.shared.server) {
+            await genres.load()
+        }
         .platformNavigationToolbar()
         #if os(macOS)
         .toolbarBackgroundVisibility(showScrollEffect ? .hidden : .automatic, for: .windowToolbar)

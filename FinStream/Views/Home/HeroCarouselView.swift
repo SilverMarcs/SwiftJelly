@@ -138,6 +138,7 @@ struct HeroCarouselView: View {
                 let distance = abs(CGFloat(index) - fraction)
                 if distance < 1 {
                     hero(item: itemBinding(at: index), showsBackground: false)
+                        .id(items[index].id)
                         .opacity(Double(1 - distance * 2))
                         .allowsHitTesting(index == nearestIndex)
                 }

@@ -63,6 +63,7 @@ import JellyfinAPI
     }
 
     private func saveServers() {
+        JFAPI.discardInactiveContext()
         if let data = try? JSONEncoder().encode(servers) {
             defaults.set(data, forKey: serversKey)
         }

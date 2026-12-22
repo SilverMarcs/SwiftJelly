@@ -10,7 +10,7 @@ struct ShowHeroActions: View {
 
     init(show: Binding<BaseItemDto>, externalFocusNamespace: Namespace.ID? = nil, playFocus: FocusState<Bool>.Binding? = nil) {
         self._show = show
-        self._vm = State(initialValue: ShowDetailViewModel(item: show.wrappedValue))
+        self._vm = State(initialValue: ShowDetailViewModel(item: show.wrappedValue, carousel: true))
         self.externalFocusNamespace = externalFocusNamespace
         self.playFocus = playFocus
     }
@@ -20,11 +20,13 @@ struct ShowHeroActions: View {
             context: .carousel,
             usesGlassContainer: true,
             infoItem: show,
-            markPlayedItem: vm.selectedSeason,
-            markPlayedDisabled: vm.playButtonDisabled,
-            markAllEpisodesWatched: vm.markSelectedSeasonWatched,
-            canMarkAllEpisodesWatched: vm.canMarkSelectedSeasonWatched,
+            markPlayedItem: nil,
             favoriteItem: vm.show,
+            applyUserData: { data in
+                guard show.id == vm.show.id else { return }
+                vm.applyUserData(data)
+                show.userData = data
+            },
             externalFocusNamespace: externalFocusNamespace,
             playFocus: playFocus
         ) {
@@ -32,12 +34,13 @@ struct ShowHeroActions: View {
         }
         .environment(\.refresh, refreshAllAndSync)
         .task(id: show.id) {
-            await vm.loadQuickNextEpisode()
+            await vm.refreshAll()
         }
     }
 
     private func refreshAllAndSync() async {
         await vm.refreshAll()
+        guard show.id == vm.show.id else { return }
         show = vm.show
     }
 }

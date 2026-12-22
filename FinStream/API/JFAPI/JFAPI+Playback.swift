@@ -100,6 +100,7 @@ extension JFAPI {
     }
 
     static func reportPlaybackStopped(context: APIContext, state: PlaybackProgressInfo) async {
+        defer { context.invalidateReads() }
         var info = PlaybackStopInfo()
         info.itemID = state.itemID
         info.mediaSourceID = state.mediaSourceID

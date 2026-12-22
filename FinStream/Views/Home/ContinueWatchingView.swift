@@ -29,8 +29,7 @@ struct ContinueWatchingView: View {
 
     private struct Shelf: View {
         @State private var items: [ViewListItem<BaseItemDto>] = withPlaceholderItems(size: 20)
-        @State private var isLoading = false
-        @State private var dataLoaded = false
+        @State private var refreshID = UUID()
         @State private var showPlaceholder = true
 
         let header: String
@@ -52,10 +51,11 @@ struct ContinueWatchingView: View {
             } header: {
                 Text(header)
             }
-            .onAppear {
-                Task {
-                    await fetchContinueWatching()
-                }
+            .task { await fetchContinueWatching() }
+            .task {
+                guard showPlaceholder else { return }
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                withAnimation { showPlaceholder = false }
             }
             .environment(\.refresh, fetchContinueWatching)
         }
@@ -65,38 +65,19 @@ struct ContinueWatchingView: View {
         }
 
         private func fetchContinueWatching() async {
-            guard !isLoading else { return }
-            isLoading = true
-            defer { isLoading = false }
-            async let placeholderTimeout: Void = hidePlaceholderAfterDelayIfNeeded()
+            // A post-stop refresh must supersede a load begun during player dismissal.
+            let id = UUID()
+            refreshID = id
 
             do {
                 let loadedItems = try await loadItemsAction()
-                dataLoaded = true
-
-                if !loadedItems.isEmpty {
-                    withAnimation {
-                        items.update(with: loadedItems)
-                    }
+                guard refreshID == id, !Task.isCancelled else { return }
+                withAnimation {
+                    items.update(with: loadedItems)
+                    showPlaceholder = false
                 }
             } catch {
-                dataLoaded = true
                 print("Error loading Home items: \(error)")
-            }
-
-            await placeholderTimeout
-
-            if hasResolvedItems {
-                showPlaceholder = false
-            }
-        }
-
-        private func hidePlaceholderAfterDelayIfNeeded() async {
-            try? await Task.sleep(for: .seconds(10))
-
-            guard !hasResolvedItems else { return }
-            withAnimation {
-                showPlaceholder = false
             }
         }
 

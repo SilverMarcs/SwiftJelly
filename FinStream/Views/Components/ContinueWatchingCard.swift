@@ -53,8 +53,13 @@ struct ContinueWatchingCard: View {
 
                 Button {
                     Task {
-                        try? await JFAPI.toggleItemPlayedStatus(item: item)
-                        await refresh()
+                        do {
+                            try await JFAPI.toggleItemPlayedStatus(item: item)
+                            // Completing an episode can replace it with a different Next Up item.
+                            await refresh()
+                        } catch {
+                            print("Toggle played failed: \(error)")
+                        }
                     }
                 } label: {
                     Label(

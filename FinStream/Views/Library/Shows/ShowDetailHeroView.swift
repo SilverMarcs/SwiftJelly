@@ -14,7 +14,8 @@ struct ShowDetailHeroView: View {
                 markPlayedDisabled: vm.playButtonDisabled,
                 markAllEpisodesWatched: vm.markSelectedSeasonWatched,
                 canMarkAllEpisodesWatched: vm.canMarkSelectedSeasonWatched,
-                favoriteItem: vm.show
+                favoriteItem: vm.show,
+                applyUserData: vm.applyUserData
             ) {
                 ShowPlayButton(vm: vm)
             }

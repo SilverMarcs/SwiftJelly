@@ -18,24 +18,24 @@ extension JFAPI {
             Request<HomeScreenSection.List>(
                 path: "/HomeScreen/Sections",
                 query: [("UserId", context.userID)]
-            )
+            ), context: context
         ).items
 
-        async let movies = loadSection(named: "Trending Movies", in: sections, limit: limitPerRow)
-        async let shows = loadSection(named: "Trending Shows", in: sections, limit: limitPerRow)
-        return try await hydrate(interleave(movies, shows))
+        async let movies = loadSection(named: "Trending Movies", in: sections, limit: limitPerRow, context: context)
+        async let shows = loadSection(named: "Trending Shows", in: sections, limit: limitPerRow, context: context)
+        return try await hydrate(interleave(movies, shows), context: context)
     }
 
     private static func loadSection(
         named name: String,
         in sections: [HomeScreenSection],
-        limit: Int
+        limit: Int,
+        context: APIContext
     ) async throws -> [BaseItemDto] {
         guard let section = sections.first(where: { $0.displayText?.lowercased() == name.lowercased() }) else {
             return []
         }
 
-        let context = try getAPIContext()
         var query = [("UserId", context.userID)]
         if let additionalData = section.additionalData {
             query.append(("AdditionalData", additionalData))
@@ -44,22 +44,21 @@ extension JFAPI {
             path: "/HomeScreen/Section/\(section.section)",
             query: query
         )
-        return Array((try await send(request).items ?? []).prefix(limit))
+        return Array((try await send(request, context: context).items ?? []).prefix(limit))
     }
 
     /// Plugin rows omit fields the hero needs (overview, genres), so refetch
     /// the items in one standard request while keeping the row order.
-    private static func hydrate(_ items: [BaseItemDto]) async throws -> [BaseItemDto] {
+    private static func hydrate(_ items: [BaseItemDto], context: APIContext) async throws -> [BaseItemDto] {
         let ids = items.compactMap(\.id)
         guard !ids.isEmpty else { return [] }
 
-        let context = try getAPIContext()
         var parameters = Paths.GetItemsByUserIDParameters()
         parameters.ids = ids
         parameters.enableUserData = true
         parameters.fields = [.overview, .genres]
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        let hydrated = try await send(request).items ?? []
+        let hydrated = try await send(request, context: context).items ?? []
 
         return ids.compactMap { id in hydrated.first { $0.id == id } }
     }

@@ -16,7 +16,7 @@ extension JFAPI {
         let context = try getAPIContext()
         let parameters = Paths.GetUserViewsParameters(userID: context.userID)
         let request = Paths.getUserViews(parameters: parameters)
-        let items = try await send(request).items ?? []
+        let items = try await send(request, context: context).items ?? []
         return items
     }
     /// Loads items for a specific library
@@ -28,7 +28,7 @@ extension JFAPI {
         parameters.parentID = library.id
         parameters.isRecursive = true
         parameters.enableUserData = true
-        parameters.fields = .MinimumFields
+        parameters.fields = .cardFields
         parameters.sortBy = [ItemSortBy.sortName.rawValue]
         parameters.sortOrder = [SortOrder.ascending]
         switch library.collectionType {
@@ -46,7 +46,7 @@ extension JFAPI {
             parameters.includeItemTypes = [.movie, .series, .musicAlbum, .book, .photo]
         }
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        return try await send(request).items ?? []
+        return try await send(request, context: context).items ?? []
     }
     
     /// Loads latest media for a specific library
@@ -63,13 +63,13 @@ extension JFAPI {
         let context = try getAPIContext()
         var parameters = Paths.GetLatestMediaParameters()
         parameters.userID = context.userID
-        parameters.fields = .MinimumFields
+        parameters.fields = .cardFields
         parameters.includeItemTypes = itemTypes
         parameters.enableUserData = true
         parameters.limit = limit
         
         let request = Paths.getLatestMedia(parameters: parameters)
-        return try await send(request)
+        return try await send(request, context: context)
     }
 
     private static func shouldLoadLatestMediaViaItemsQuery(for itemTypes: [BaseItemKind]?) -> Bool {
@@ -82,14 +82,14 @@ extension JFAPI {
         var parameters = Paths.GetItemsByUserIDParameters()
         parameters.isRecursive = true
         parameters.enableUserData = true
-        parameters.fields = .MinimumFields
+        parameters.fields = .cardFields
         parameters.includeItemTypes = itemTypes
         parameters.sortBy = [ItemSortBy.dateCreated.rawValue, ItemSortBy.sortName.rawValue]
         parameters.sortOrder = [.descending, .ascending]
         parameters.limit = limit
 
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        return try await send(request).items ?? []
+        return try await send(request, context: context).items ?? []
     }
     
     /// Loads media items that a person appeared in
@@ -100,14 +100,14 @@ extension JFAPI {
         var parameters = Paths.GetItemsByUserIDParameters()
         parameters.isRecursive = true
         parameters.enableUserData = true
-        parameters.fields = .MinimumFields
+        parameters.fields = .cardFields
         parameters.sortBy = [ItemSortBy.sortName.rawValue]
         parameters.sortOrder = [SortOrder.ascending]
         parameters.includeItemTypes = [.movie, .series]
         parameters.personIDs = [person.id].compactMap { $0 }
         
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        return try await send(request).items ?? []
+        return try await send(request, context: context).items ?? []
     }
     
     /// Loads media items filtered by genre
@@ -118,14 +118,14 @@ extension JFAPI {
         var parameters = Paths.GetItemsByUserIDParameters()
         parameters.isRecursive = true
         parameters.enableUserData = true
-        parameters.fields = .MinimumFields
+        parameters.fields = .cardFields
         parameters.sortBy = [ItemSortBy.sortName.rawValue]
         parameters.sortOrder = [SortOrder.ascending]
         parameters.includeItemTypes = [.movie, .series]
         parameters.genres = [genre]
         
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        return try await send(request).items ?? []
+        return try await send(request, context: context).items ?? []
     }
     
     /// Loads media items filtered by studio
@@ -136,13 +136,13 @@ extension JFAPI {
         var parameters = Paths.GetItemsByUserIDParameters()
         parameters.isRecursive = true
         parameters.enableUserData = true
-        parameters.fields = .MinimumFields
+        parameters.fields = .cardFields
         parameters.sortBy = [ItemSortBy.sortName.rawValue]
         parameters.sortOrder = [SortOrder.ascending]
         parameters.includeItemTypes = [.movie, .series]
         parameters.studioIDs = [studio.id].compactMap { $0 }
         
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        return try await send(request).items ?? []
+        return try await send(request, context: context).items ?? []
     }
 }

@@ -5,6 +5,7 @@ struct SearchView: View {
     @State var searchText: String = ""
     @State private var searchScope: SearchScope = .all
     @State private var mediaResults: [BaseItemDto] = []
+    @State private var personResults: [BaseItemDto] = []
     @State private var isLoading = false
     @State private var searchTask: Task<Void, Never>?
     @FocusState private var isSearchFocused: Bool
@@ -30,70 +31,63 @@ struct SearchView: View {
             #if os(tvOS)
             .frame(maxWidth: .infinity, alignment: .leading)
             .focusSection()
-            .onChange(of: searchText) { _, newValue in
-                searchTask?.cancel()
-                // Show the spinner immediately so "No Media" doesn't flash during the debounce.
-                isLoading = !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                searchTask = Task {
-                    try? await Task.sleep(for: .milliseconds(800))
-                    guard !Task.isCancelled else { return }
-                    await performSearch(for: newValue)
-                }
-            }
-            .onDisappear {
-                searchTask?.cancel()
-                isLoading = false
-            }
+            .onChange(of: searchText) { _, _ in startSearch() }
             #else
             .searchScopes($searchScope) {
                 ForEach(SearchScope.allCases) { scope in
                     Text(scope.rawValue).tag(scope)
                 }
             }
-            .onSubmit(of: .search) {
-                Task {
-                    await performSearch(for: searchText)
-                }
+            .onChange(of: searchText) { _, text in
+                // SwiftUI can deliver the last keystroke after onSubmit.
+                guard text.isEmpty else { return }
+                searchTask?.cancel()
+                isLoading = false
+                mediaResults = []
+                personResults = []
             }
+            .onSubmit(of: .search) { startSearch() }
             #endif
+            .onDisappear {
+                searchTask?.cancel()
+                isLoading = false
+            }
     }
+
     private var filteredMediaResults: [BaseItemDto] {
         switch searchScope {
-        case .all:
-            return mediaResults
-        case .movies:
-            return mediaResults.filter { $0.type == .movie }
-        case .shows:
-            return mediaResults.filter { $0.type == .series }
-        case .people:
-            return mediaResults.filter { $0.type == .person }
+        case .all: mediaResults + personResults
+        case .movies: mediaResults.filter { $0.type == .movie }
+        case .shows: mediaResults.filter { $0.type == .series }
+        case .people: personResults
         }
     }
-    
-    private func performSearch(for query: String) async {
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedQuery.isEmpty else {
-            mediaResults = []
-            isLoading = false
-            return
+
+    private func startSearch() {
+        searchTask?.cancel()
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        mediaResults = []
+        personResults = []
+        isLoading = !query.isEmpty
+        guard !query.isEmpty else { return }
+        searchTask = Task {
+            #if os(tvOS)
+            do { try await Task.sleep(for: .milliseconds(800)) } catch { return }
+            #endif
+            // Publish each source as it arrives, keeping media ahead of people.
+            await withTaskGroup(of: (SearchScope, [BaseItemDto]).self) { group in
+                group.addTask { (.all, (try? await JFAPI.searchMedia(query: query)) ?? []) }
+                group.addTask { (.people, (try? await JFAPI.searchPersons(query: query)) ?? []) }
+                for await (source, items) in group {
+                    guard !Task.isCancelled else { return }
+                    if source == .people { personResults = items }
+                    else { mediaResults = items }
+                }
+            }
+            if !Task.isCancelled { isLoading = false }
         }
-        isLoading = true
-        
-        do {
-            async let content = JFAPI.searchMedia(query: trimmedQuery)
-            async let persons = JFAPI.searchPersons(query: trimmedQuery)
-            
-            let (contentResults, personResults) = try await (content, persons)
-            guard !Task.isCancelled else { return }
-            mediaResults = contentResults + personResults
-        } catch {
-            guard !Task.isCancelled else { return }
-            print("Error Searching: \(error.localizedDescription)")
-        }
-        // A cancelled search leaves isLoading alone; the newer search owns it.
-        isLoading = false
     }
-    
+
     private var placement: SearchFieldPlacement {
         #if os(tvOS)
         .automatic

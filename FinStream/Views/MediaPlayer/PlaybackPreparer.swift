@@ -11,16 +11,22 @@ enum PlaybackPreparer {
         try Task.checkCancellation()
         guard let itemID = item.id else { throw PlaybackError.missingItemID }
         if let localURL = DownloadManager.shared.localFileURL(for: itemID) {
-            let info = PlaybackInfoResponse(itemID: itemID, playbackURL: localURL, mediaSource: item.mediaSources?.first ?? MediaSourceInfo(), playMethod: .directPlay, playSessionId: nil)
+            var offline = item
+            if let saved = DownloadManager.shared.record(for: itemID)?.item {
+                offline.chapters = item.chapters ?? saved.chapters
+                offline.people = item.people ?? saved.people
+                offline.mediaSources = item.mediaSources ?? saved.mediaSources
+            }
+            let info = PlaybackInfoResponse(itemID: itemID, playbackURL: localURL, mediaSource: offline.mediaSources?.first ?? MediaSourceInfo(), playMethod: .directPlay, playSessionId: nil)
             let asset = AVURLAsset(url: localURL)
             let selection = try await PlaybackMediaSelection.load(asset: asset, source: info.mediaSource)
             try Task.checkCancellation()
-            return PreparedPlayback(item: item, info: info, playerItem: AVPlayerItem(asset: asset), selection: selection, context: suppliedContext ?? (try? JFAPI.getAPIContext()), resumeSeconds: resumeSeconds ?? Double(item.startTimeSeconds))
+            return PreparedPlayback(item: offline, info: info, playerItem: AVPlayerItem(asset: asset), selection: selection, context: suppliedContext ?? (try? JFAPI.getAPIContext()), resumeSeconds: resumeSeconds ?? Double(item.startTimeSeconds))
         }
 
         let context = try suppliedContext ?? JFAPI.getAPIContext()
         let latest: BaseItemDto
-        do { latest = try await JFAPI.loadItem(by: itemID, fields: .MinimumFields + [.mediaSources, .mediaStreams], context: context) }
+        do { latest = try await JFAPI.loadItem(by: itemID, fields: .playbackFields, context: context) }
         catch is CancellationError { throw CancellationError() }
         catch { try Task.checkCancellation(); latest = item }
         try Task.checkCancellation()

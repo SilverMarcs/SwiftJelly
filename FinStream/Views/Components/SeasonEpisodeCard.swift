@@ -9,8 +9,8 @@ import SwiftUI
 import JellyfinAPI
 
 struct SeasonEpisodeCard: View {
-    @Environment(\.refresh) var refresh
     let item: ViewListItem<BaseItemDto>
+    var markEpisodePlayed: (BaseItemDto) async -> Void
     
     private let largeGradient = LinearGradient(
         gradient: Gradient(stops: [
@@ -87,8 +87,7 @@ struct SeasonEpisodeCard: View {
 
                 Button {
                     Task {
-                        try? await JFAPI.toggleItemPlayedStatus(item: episode)
-                        await refresh()
+                        await markEpisodePlayed(episode)
                     }
                 } label: {
                     Label(

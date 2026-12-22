@@ -11,7 +11,10 @@ import Get
 
 extension JFAPI {
     static func loadGenres(limit: Int = 20) async throws -> [BaseItemDto] {
+        let context = try getAPIContext()
         var parameters = Paths.GetGenresParameters()
+        parameters.userID = context.userID
+        parameters.includeItemTypes = [.movie, .series]
         parameters.startIndex = 0
         parameters.limit = limit
         parameters.enableImages = false
@@ -20,7 +23,7 @@ extension JFAPI {
         parameters.sortOrder = [.ascending]
 
         let request = Paths.getGenres(parameters: parameters)
-        return try await send(request).items ?? []
+        return try await send(request, context: context).items ?? []
     }
 
     // Unused atm
@@ -29,14 +32,14 @@ extension JFAPI {
         var parameters = Paths.GetItemsByUserIDParameters()
         parameters.isRecursive = true
         parameters.enableUserData = true
-        parameters.fields = .MinimumFields
+        parameters.fields = .cardFields
         parameters.includeItemTypes = [.movie, .series]
         parameters.genres = [genre]
         parameters.limit = limit
         parameters.sortBy = ["Random"]
 
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        return try await send(request).items ?? []
+        return try await send(request, context: context).items ?? []
     }
 }
 

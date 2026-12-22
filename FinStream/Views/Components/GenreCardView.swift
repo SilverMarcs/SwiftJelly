@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct GenreCardView: View {
-    @State var name: String
+    let name: String
 
     var body: some View {
         let baseColor = color(for: name)

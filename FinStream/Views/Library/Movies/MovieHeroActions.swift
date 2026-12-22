@@ -13,6 +13,10 @@ struct MovieHeroActions: View {
             infoItem: movie,
             markPlayedItem: movie,
             favoriteItem: movie,
+            applyUserData: { [id = movie.id] data in
+                guard movie.id == id else { return }
+                movie.userData = data
+            },
             redactWhenEmpty: movie,
             externalFocusNamespace: externalFocusNamespace,
             playFocus: playFocus
@@ -25,7 +29,10 @@ struct MovieHeroActions: View {
     private func refresh() async {
         guard let id = movie.id, !id.isEmpty else { return }
         do {
-            movie = try await JFAPI.loadItem(by: id)
+            let previous = movie.userData
+            let data = try await JFAPI.loadUserData(for: id)
+            guard movie.id == id, movie.userData == previous else { return }
+            movie.userData = data
         } catch {
             print("Error refreshing movie: \(error)")
         }

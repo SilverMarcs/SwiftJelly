@@ -8,7 +8,8 @@ private extension View {
     @ViewBuilder
     func boundToContainerWidth() -> some View {
         if Device.isMacOrPad {
-            frame(maxWidth: .infinity)
+            // Accept the proposed width even when scaledToFill needs a wider bitmap.
+            frame(minWidth: 0, maxWidth: .infinity)
         } else {
             containerRelativeFrame(.horizontal)
         }

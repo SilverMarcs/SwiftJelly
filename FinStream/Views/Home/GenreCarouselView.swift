@@ -9,39 +9,21 @@ import SwiftUI
 import JellyfinAPI
 
 struct GenreCarouselView: View {
-    @State private var genres: [ViewListItem<BaseItemDto>] = withPlaceholderItems(size: 10)
-    @State private var isLoaded = false
+    let genres: HomeGenres
 
     var body: some View {
-        SectionContainer {
-            HorizontalShelf(spacing: spacing) {
-                ForEach(genres.shuffled()) { genre in
-                    MediaNavigationLink(item: genre.base) {
-                        GenreCardView(name: genre.base?.name ?? " ")
+        if !genres.items.isEmpty {
+            SectionContainer {
+                HorizontalShelf(spacing: spacing) {
+                    ForEach(genres.items) { genre in
+                        MediaNavigationLink(item: genre.base) {
+                            GenreCardView(name: genre.base?.name ?? " ")
+                        }
                     }
-                    .id("\(genre.id)-\(genre.base?.name ?? "")")
                 }
+            } header: {
+                Text("Genres")
             }
-        } header: {
-            Text("Genres")
-        }
-        .task {
-            await loadGenres()
-        }
-    }
-    
-    private func loadGenres() async {
-        if isLoaded { return }
-        
-        do {
-            let genres = try await JFAPI.loadGenres(limit: 20)
-            isLoaded = true
-            
-            await MainActor.run {
-                self.genres.update(with: genres)
-            }
-        } catch {
-            print("Error loading genres: \(error)")
         }
     }
 
@@ -54,7 +36,22 @@ struct GenreCarouselView: View {
     }
 }
 
+@Observable
+final class HomeGenres {
+    private(set) var items: [ViewListItem<BaseItemDto>] = withPlaceholderItems(size: 10)
+
+    func load() async {
+        items = withPlaceholderItems(size: 10)
+        do {
+            let genres = try await JFAPI.loadGenres()
+            try Task.checkCancellation()
+            items.update(with: genres.shuffled())
+        } catch {
+            if !Task.isCancelled { items = [] }
+        }
+    }
+}
 
 #Preview {
-    GenreCarouselView()
+    GenreCarouselView(genres: HomeGenres())
 }

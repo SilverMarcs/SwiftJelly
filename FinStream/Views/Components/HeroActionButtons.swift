@@ -17,12 +17,14 @@ struct HeroActionButtons<Play: View>: View {
     var markAllEpisodesWatched: (() async -> Void)? = nil
     var canMarkAllEpisodesWatched = true
     let favoriteItem: BaseItemDto?
+    let applyUserData: (UserItemDataDto) -> Void
     /// Redacts the row while this item has no name yet.
     var redactWhenEmpty: BaseItemDto? = nil
     var externalFocusNamespace: Namespace.ID? = nil
     var playFocus: FocusState<Bool>.Binding? = nil
     @ViewBuilder let play: Play
 
+    @State private var isUpdating = false
     @Namespace private var actionButtonsNamespace
 
     #if os(tvOS)
@@ -52,19 +54,45 @@ struct HeroActionButtons<Play: View>: View {
                 }
                 #endif
 
-                MarkPlayedButton(
-                    item: markPlayedItem,
-                    markAllEpisodesWatched: markAllEpisodesWatched,
-                    canMarkAllEpisodesWatched: canMarkAllEpisodesWatched
-                )
-                .adaptiveDisabled(markPlayedDisabled)
+                if markPlayedItem != nil || markAllEpisodesWatched != nil {
+                    MarkPlayedButton(item: markPlayedItem, isSeason: markAllEpisodesWatched != nil) {
+                        if let markAllEpisodesWatched {
+                            Task { await markAllEpisodesWatched() }
+                        } else if let markPlayedItem {
+                            update { try await JFAPI.toggleItemPlayedStatus(item: markPlayedItem) }
+                        }
+                    }
+                    .disabled(isUpdating || !canMarkAllEpisodesWatched)
+                    .adaptiveDisabled(markPlayedDisabled)
+                }
 
                 if let favoriteItem {
-                    FavoriteButton(item: favoriteItem)
+                    FavoriteButton(item: favoriteItem) {
+                        update { try await JFAPI.toggleItemFavoriteStatus(item: favoriteItem) }
+                    }
+                    .disabled(isUpdating)
                 }
             }
         }
         .redacted(reason: redactionReason)
+    }
+
+    // Both writes return full user data. Only allow one outstanding snapshot per hero.
+    private func update(_ write: @escaping () async throws -> UserItemDataDto) {
+        guard !isUpdating else { return }
+        let server = JFAPI.dataManager.server
+        isUpdating = true
+        Task {
+            defer { isUpdating = false }
+            do {
+                guard server == JFAPI.dataManager.server else { return }
+                let data = try await write()
+                guard server == JFAPI.dataManager.server else { return }
+                applyUserData(data)
+            } catch {
+                print("Updating hero failed: \(error)")
+            }
+        }
     }
 
     @ViewBuilder

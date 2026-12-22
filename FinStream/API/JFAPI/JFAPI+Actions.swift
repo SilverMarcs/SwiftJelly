@@ -2,31 +2,32 @@ import Foundation
 import JellyfinAPI
 
 extension JFAPI {
-    static func markItemPlayed(itemId: String) async throws {
+    static func markItemPlayed(itemId: String) async throws -> UserItemDataDto {
         let context = try getAPIContext()
         let request = Paths.markPlayedItem(
             itemID: itemId,
             userID: context.userID
         )
-        let _ = try await send(request)
+        return try await send(request, context: context)
     }
     
-    static func markItemUnplayed(itemId: String) async throws {
+    static func markItemUnplayed(itemId: String) async throws -> UserItemDataDto {
         let context = try getAPIContext()
         let request = Paths.markUnplayedItem(
             itemID: itemId,
             userID: context.userID
         )
-        let _ = try await send(request)
+        return try await send(request, context: context)
     }
     
-    static func toggleItemPlayedStatus(item: BaseItemDto) async throws {
-        guard let itemId = item.id else { return }
+    @discardableResult
+    static func toggleItemPlayedStatus(item: BaseItemDto) async throws -> UserItemDataDto {
+        guard let itemId = item.id else { throw JFAPIError.itemNotFound }
         let isPlayed = item.userData?.isPlayed == true
         if isPlayed {
-            try await markItemUnplayed(itemId: itemId)
+            return try await markItemUnplayed(itemId: itemId)
         } else {
-            try await markItemPlayed(itemId: itemId)
+            return try await markItemPlayed(itemId: itemId)
         }
     }
 }

@@ -15,7 +15,7 @@ enum DownloadStatus: String, Codable {
 
 struct DownloadRecord: Codable, Identifiable {
     let id: String
-    let item: BaseItemDto
+    var item: BaseItemDto
     let fileName: String
     var status: DownloadStatus
     var bytesWritten: Int64
@@ -125,6 +125,15 @@ final class DownloadManager: NSObject {
             task.taskDescription = itemID
             tasks[itemID] = task
             task.resume()
+            // Grid and season rows omit cast and chapter metadata. Fetch only for saved titles.
+            if item.chapters == nil, let context = try? JFAPI.getAPIContext() {
+                Task {
+                    guard let detail = try? await JFAPI.loadItem(by: itemID, context: context),
+                          downloads[itemID]?.dateAdded == record.dateAdded else { return }
+                    downloads[itemID]?.item = detail
+                    saveMetadata()
+                }
+            }
             #if os(iOS)
             DownloadActivityCoordinator.shared.startTracking(
                 itemID: itemID,

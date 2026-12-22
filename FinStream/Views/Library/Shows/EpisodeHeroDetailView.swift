@@ -16,11 +16,12 @@ struct EpisodeHeroDetailView: View {
                 usesGlassContainer: true,
                 infoItem: nil,
                 markPlayedItem: vm.episode,
-                favoriteItem: nil
+                favoriteItem: nil,
+                applyUserData: vm.applyUserData
             ) {
                 EpisodePlayButton(item: vm.episode)
             }
-            .environment(\.refresh, vm.refresh)
+            .environment(\.refresh, vm.refreshProgress)
         }
     }
 }
