@@ -16,17 +16,25 @@ struct ProfileSidebarButton: View {
         Button {
             showingSwitcher = true
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: avatarSpacing) {
                 if let server = dataManager.server {
+                    let username = server.username.flatMap { $0.isEmpty ? nil : $0 }
                     UserAvatarView(server: server, size: avatarSize)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(server.username ?? server.name)
-                            .lineLimit(1)
-                        Text(server.name)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(username ?? server.name)
+                            #if os(macOS)
+                            .font(.title3.weight(.semibold))
+                            #elseif os(iOS)
+                            .font(.callout.weight(.semibold))
+                            #else
+                            .padding(.bottom, 2)
+                            #endif
+                        if username != nil {
+                            Text(server.name)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 } else {
                     Image(systemName: "person.crop.circle")
@@ -35,12 +43,22 @@ struct ProfileSidebarButton: View {
                         .font(.headline)
                 }
 
+                #if os(tvOS)
                 Spacer(minLength: 8)
-
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                #endif
             }
+            .lineLimit(1)
+            #if os(macOS)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 12)
+            #elseif os(iOS)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, 30)
+            #endif
             .contentShape(.rect)
         }
         #if os(tvOS)
@@ -50,19 +68,23 @@ struct ProfileSidebarButton: View {
         }
         #else
         .buttonStyle(.plain)
+        .accessibilityHint("Switch Profile")
         .sheet(isPresented: $showingSwitcher) {
             ServerSwitcherView()
         }
         #endif
     }
 
-    private var avatarSize: CGFloat {
-        #if os(tvOS)
-        60
-        #else
-        30
-        #endif
-    }
+    #if os(tvOS)
+    private let avatarSize: CGFloat = 60
+    private let avatarSpacing: CGFloat = 12
+    #elseif os(macOS)
+    private let avatarSize: CGFloat = 28
+    private let avatarSpacing: CGFloat = 14
+    #else
+    private let avatarSize: CGFloat = 32
+    private let avatarSpacing: CGFloat = 8
+    #endif
 }
 
 #if os(tvOS)

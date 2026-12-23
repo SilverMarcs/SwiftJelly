@@ -224,8 +224,6 @@ private extension View {
         // Pinned to the bottom of the iPad and Mac sidebar, below the tabs.
         tabViewSidebarBottomBar {
             ProfileSidebarButton()
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
         }
         #endif
     }
