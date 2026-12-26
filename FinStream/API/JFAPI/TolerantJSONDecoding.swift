@@ -57,6 +57,16 @@ nonisolated enum TolerantJSONDecoding {
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
             let string = try container.decode(String.self)
+            // Parse styles are value types with no shared lock; DateFormatter serializes
+            // every concurrent decode and was 3 to 10 times slower on Jellyfin payloads.
+            if let date = try? fractionalStyle.parse(string) {
+                // Match the millisecond precision of the formatter fallback.
+                let milliseconds = (date.timeIntervalSinceReferenceDate * 1000).rounded(.down)
+                return Date(timeIntervalSinceReferenceDate: milliseconds / 1000)
+            }
+            if let date = try? wholeSecondStyle.parse(string) {
+                return date
+            }
             if let date = isoFormatterWithFractionalSeconds.date(from: string) {
                 return date
             }
@@ -70,6 +80,9 @@ nonisolated enum TolerantJSONDecoding {
         }
         return decoder
     }
+
+    private static let fractionalStyle = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    private static let wholeSecondStyle = Date.ISO8601FormatStyle()
 
     private static func makeISOFormatter(dateFormat: String) -> DateFormatter {
         let formatter = DateFormatter()
