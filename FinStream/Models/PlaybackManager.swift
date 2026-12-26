@@ -27,16 +27,6 @@ import AVFoundation
     var zoomSourceID = ""
     #endif
 
-    /// The currently playing item, if any.
-    var currentItem: BaseItemDto? {
-        viewModel?.item
-    }
-
-    /// Whether playback is currently active.
-    var isPlaying: Bool {
-        viewModel?.player != nil
-    }
-
     /// Starts playback for the given item and optional refresh handler.
     /// - Parameters:
     ///   - item: The item to play.
@@ -83,11 +73,6 @@ import AVFoundation
     /// Pauses the currently playing item if any.
     func pausePlayback() {
         viewModel?.player?.pause()
-    }
-    
-    /// Resumes the currently playing item if any.
-    func resumePlayback() {
-        viewModel?.player?.play()
     }
 
     /// Stops local playback immediately, then finishes server/reporting work asynchronously.

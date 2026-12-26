@@ -66,9 +66,5 @@ extension BaseItemDto {
         
         return series
     }
-    
-    public var viewId: String {
-        UUID().uuidString
-    }
 }
 
