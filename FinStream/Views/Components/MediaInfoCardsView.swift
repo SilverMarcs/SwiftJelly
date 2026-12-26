@@ -133,7 +133,7 @@ private struct VideoCard: View {
                     if let width = stream.width, let height = stream.height {
                         MediaInfoRow(
                             label: "Quality",
-                            value: resolutionLabel(width: width, height: height)
+                            value: stream.resolutionLabel ?? "\(width)×\(height)"
                         )
                     }
                     if let codec = stream.codec {
@@ -152,14 +152,6 @@ private struct VideoCard: View {
                 }
             }
         }
-    }
-
-    private func resolutionLabel(width: Int, height: Int) -> String {
-        if width >= 3840 || height >= 2160 { return "4K" }
-        if width >= 1920 || height >= 1080 { return "1080p" }
-        if width >= 1280 || height >= 720 { return "720p" }
-        if width >= 854 || height >= 480 { return "480p" }
-        return "\(width)×\(height)"
     }
 
     private func codecDisplayName(_ codec: String) -> String {

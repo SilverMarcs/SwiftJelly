@@ -57,22 +57,12 @@ struct ProgressGauge: View {
         if let progress, progress > 0, progress < 1 {
             ProgressView(value: progress)
                 #if os(tvOS)
-//                .tint(.primary)
                 .frame(width: 100)
                 #else
                 .controlSize(.mini)
                 .frame(width: 60)
                 #endif
         }
-    }
-}
-
-
-private extension View {
-    func textShadow() -> some View {
-        self
-            .shadow(color: .black, radius: 8)
-            .shadow(color: .black.opacity(0.8), radius: 12)
     }
 }
 

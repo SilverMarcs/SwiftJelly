@@ -115,25 +115,10 @@ struct AttributesView: View {
         #endif
     }
 
-    private var ratingFont: Font {
-        #if os(tvOS)
-        .body
-        #else
-        attributeFont
-        #endif
-    }
-
     private var resolutionLabel: String? {
-        guard let streams = item.mediaSources?.first?.mediaStreams,
-              let videoStream = streams.first(where: { $0.type == .video }),
-              let width = videoStream.width, let height = videoStream.height else {
-            return nil
-        }
-        if width >= 3840 || height >= 2160 { return "4K" }
-        if width >= 1920 || height >= 1080 { return "1080p" }
-        if width >= 1280 || height >= 720 { return "720p" }
-        if width >= 854 || height >= 480 { return "480p" }
-        return nil
+        item.mediaSources?.first?.mediaStreams?
+            .first(where: { $0.type == .video })?
+            .resolutionLabel
     }
 
     private var audioBadgeInfo: AudioBadgeInfo? {
@@ -178,6 +163,18 @@ struct AttributesView: View {
             let title = (stream.displayTitle ?? "").lowercased()
             return title.contains("sdh")
         }
+    }
+}
+
+extension MediaStream {
+    /// "4K", "1080p", "720p" or "480p", or `nil` below 480p or without dimensions.
+    var resolutionLabel: String? {
+        guard let width, let height else { return nil }
+        if width >= 3840 || height >= 2160 { return "4K" }
+        if width >= 1920 || height >= 1080 { return "1080p" }
+        if width >= 1280 || height >= 720 { return "720p" }
+        if width >= 854 || height >= 480 { return "480p" }
+        return nil
     }
 }
 

@@ -25,7 +25,10 @@ struct DownloadButton: View {
                         Label("Cancel Download", systemImage: "xmark")
                     }
                 } label: {
-                    downloadingLabel
+                    // Jellyfin's stream endpoint doesn't report Content-Length when remuxing
+                    // or transcoding, so a determinate progress ring would always sit at 0%.
+                    // Use an indeterminate spinner instead.
+                    ProgressView()
                 }
 
             case .completed:
@@ -57,13 +60,5 @@ struct DownloadButton: View {
             }
         }
         .animation(.snappy, value: record?.status)
-    }
-
-    @ViewBuilder
-    private var downloadingLabel: some View {
-        // Jellyfin's stream endpoint doesn't report Content-Length when remuxing
-        // or transcoding, so a determinate progress ring would always sit at 0%.
-        // Use an indeterminate spinner instead.
-        ProgressView()
     }
 }
