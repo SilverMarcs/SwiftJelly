@@ -25,7 +25,8 @@ final class RelatedContentCollectionViewCell: UICollectionViewCell {
 
     func configure(with item: BaseItemDto) {
         contentConfiguration = UIHostingConfiguration {
-            RelatedContentCardView(item: item)
+            LandscapeImageView(item: item)
+                .clipShape(.rect(cornerRadius: 16))
         }
         .margins(.all, 0)
     }
