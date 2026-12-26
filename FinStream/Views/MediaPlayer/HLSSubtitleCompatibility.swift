@@ -3,7 +3,7 @@ import Foundation
 enum HLSSubtitleCompatibility {
     /// Jellyfin 10.x adds a fixed 10-second MPEG-TS map to WebVTT, even for
     /// fMP4 video starting at zero. Keep absolute cue times and normalize the map.
-    static func make(playlist: String, sourceURL: URL, segmentPaths: [URL: String] = [:]) throws -> String {
+    static func make(playlist: String, sourceURL: URL, segmentPaths: [URL: String]) throws -> String {
         let lines = normalizedLines(in: playlist)
         guard lines.first == "#EXTM3U", lines.contains(where: { $0.hasPrefix("#EXTINF:") }) else {
             throw CocoaError(.fileReadCorruptFile)
@@ -21,10 +21,9 @@ enum HLSSubtitleCompatibility {
         }
     }
 
-    static func normalizeWebVTT(_ text: String, mpegTimestamp: Int64?) throws -> String {
+    static func normalizeWebVTT(_ text: String, mpegTimestamp: Int64) throws -> String {
         var lines = normalizedLines(in: text)
         guard lines.first?.hasPrefix("WEBVTT") == true else { throw CocoaError(.fileReadCorruptFile) }
-        guard let mpegTimestamp else { return text }
         let headerEnd = lines.firstIndex(of: "") ?? lines.endIndex
         if let map = lines[..<headerEnd].first(where: { $0.hasPrefix("X-TIMESTAMP-MAP=") }),
            !map.contains("MPEGTS:900000,LOCAL:00:00:00.000") {

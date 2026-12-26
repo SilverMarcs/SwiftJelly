@@ -8,7 +8,7 @@ enum HLSManifest {
         sourceURL: URL,
         renditions: [HLSAudioRendition],
         selectedIndex: Int,
-        subtitlePlaylistPaths: [URL: String] = [:]
+        subtitlePlaylistPaths: [URL: String]
     ) throws -> String {
         let lines = master.components(separatedBy: .newlines).filter { !$0.isEmpty }
         guard lines.first == "#EXTM3U",

@@ -5,7 +5,7 @@ import Network
 /// Video and audio continue directly from Jellyfin.
 @MainActor
 final class LocalHLSAdapter {
-    private let subtitleTimestamp: Int64?
+    private let subtitleTimestamp: Int64
     private var listener: NWListener
     private var listeningPort: NWEndpoint.Port?
     private let directory = "/\(UUID().uuidString)/"
@@ -17,7 +17,7 @@ final class LocalHLSAdapter {
     private var timeout: Task<Void, Never>?
     private var connections: [UUID: NWConnection] = [:]
 
-    init(manifest: String, subtitlePlaylists: [String: URL] = [:], subtitleTimestamp: Int64? = nil) throws {
+    init(manifest: String, subtitlePlaylists: [String: URL], subtitleTimestamp: Int64) throws {
         self.subtitleTimestamp = subtitleTimestamp
         documents = ["master.m3u8": Data(manifest.utf8)]
         self.subtitlePlaylists = subtitlePlaylists

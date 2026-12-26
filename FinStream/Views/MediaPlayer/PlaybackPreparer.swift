@@ -83,12 +83,12 @@ enum PlaybackPreparer {
                 try Task.checkCancellation()
                 let playerItem = AVPlayerItem(asset: asset)
                 let adaptedInfo = PlaybackInfoResponse(itemID: itemID, playbackURL: masterURL, mediaSource: info.mediaSource, playMethod: needsAudio ? .transcode : info.playMethod, playSessionId: rootSessionID)
-                return PreparedPlayback(item: latest, info: adaptedInfo, playerItem: playerItem, selection: selection, context: context, adapter: local, encodingSessionIDs: encodingIDs, resumeSeconds: resumeSeconds ?? Double(latest.startTimeSeconds), initialAudioIndex: selectedIndex, outcome: .adapted)
+                return PreparedPlayback(item: latest, info: adaptedInfo, playerItem: playerItem, selection: selection, context: context, adapter: local, encodingSessionIDs: encodingIDs, resumeSeconds: resumeSeconds ?? Double(latest.startTimeSeconds), initialAudioIndex: selectedIndex)
             } catch {
                 adapter?.stop()
                 try Task.checkCancellation()
                 logger.notice("Native media preparation failed; using original stream. Error: \(String(describing: type(of: error)), privacy: .public)")
-                return PreparedPlayback(item: latest, info: info, playerItem: AVPlayerItem(asset: originalAsset), selection: originalSelection, context: context, encodingSessionIDs: encodingIDs, resumeSeconds: resumeSeconds ?? Double(latest.startTimeSeconds), initialAudioIndex: effectiveAudioIndex, outcome: .fallback("Some media options are unavailable for this video."))
+                return PreparedPlayback(item: latest, info: info, playerItem: AVPlayerItem(asset: originalAsset), selection: originalSelection, context: context, encodingSessionIDs: encodingIDs, resumeSeconds: resumeSeconds ?? Double(latest.startTimeSeconds), initialAudioIndex: effectiveAudioIndex)
             }
         } catch {
             adapter?.stop()

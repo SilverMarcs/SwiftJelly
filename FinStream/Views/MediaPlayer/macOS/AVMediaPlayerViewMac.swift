@@ -5,7 +5,6 @@ import JellyfinAPI
 struct AVMediaPlayerViewMac: View {
     @State private var playbackManager = PlaybackManager.shared
     @State private var showInfoSheet = false
-    @State private var didConfigureWindow = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -53,12 +52,6 @@ struct AVMediaPlayerViewMac: View {
                 showInfoSheet.toggle()
             } label: {
                 Image(systemName: "info")
-            }
-        }
-        .onAppear {
-            if !didConfigureWindow {
-                configureWindow()
-                didConfigureWindow = true
             }
         }
         .task(id: playbackManager.viewModel?.item.id) {

@@ -11,7 +11,6 @@ struct AVMediaPlayerViewIOS: View {
                 PlaybackFailureView(message: error) { Task { await model.load() } }
             } else if let model = playbackManager.viewModel, let player = model.player {
                 AVPlayerIos(player: player, host: model.playerHost)
-                    .allowsTightening(!model.isAutoLoadingNext)
                     .overlay {
                         MediaPlayerOverlayControls(model: model)
                     }
