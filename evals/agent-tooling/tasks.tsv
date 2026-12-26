@@ -1,0 +1,5 @@
+id	prompt
+build-tvos	I changed FinStream/Views/Home/HomeView.swift inside an #if os(tvOS) block. Give me the single exact shell command you would run to compile-check that change in this repo. Do not run any build. Reply with only the command.
+run-ios	I want to see the app running on an iPhone simulator for a quick visual check. Give the exact shell commands, in order, that you would run from this checkout. Do not run them. Reply with only the commands.
+release-docs	If I push a commit to main that only edits README.md, does anything get released? And who bumps the version number for a release? Answer in two short sentences.
+products	Give the single exact xcslot command that builds the macOS app and copies the built products to ./build/Products so I can launch them. Do not run it. Reply with only the command.
