@@ -8,10 +8,6 @@
 import SwiftUI
 import JellyfinAPI
 
-enum FocusField {
-    case featured, content
-}
-
 struct HomeView: View {
     @State private var genres = HomeGenres()
     @State private var showScrollEffect = false

@@ -23,10 +23,7 @@ struct MediaShelf: View {
     }
 
     var body: some View {
-        SectionContainer(
-            isVisible: showPlaceholder || hasResolvedItems,
-            showHeader: showPlaceholder || hasResolvedItems
-        ) {
+        SectionContainer(isVisible: showPlaceholder || hasResolvedItems) {
             HorizontalShelf(spacing: spacing) {
                 ForEach(items, id: \.id) { item in
                     MediaNavigationLink(item: item.base) {
@@ -110,9 +107,8 @@ struct MediaShelf: View {
             let loadedItems = try await loadItemsAction()
             dataLoaded = true
 
-            if loadedItems.isEmpty {
-                // Keep placeholders visible until timeout, then collapse if still unresolved.
-            } else {
+            // Keep placeholders visible until timeout, then collapse if still unresolved.
+            if !loadedItems.isEmpty {
                 withAnimation {
                     items.update(with: loadedItems)
                 }

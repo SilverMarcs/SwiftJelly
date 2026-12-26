@@ -23,10 +23,6 @@ struct SeasonEpisodeCard: View {
     )
 
     var body: some View {
-        
-        
-        
-        
         PlayMediaButton(item: item.base) {
             LandscapeImageView(item: item.base) {
                 Image(systemName: "ellipsis")

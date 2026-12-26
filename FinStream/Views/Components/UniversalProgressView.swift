@@ -12,7 +12,6 @@ struct UniversalProgressView: View {
         ProgressView()
             .controlSize(.large)
             .padding()
-//            .glassEffect(in: .circle)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

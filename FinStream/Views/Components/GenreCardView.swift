@@ -41,14 +41,6 @@ struct GenreCardView: View {
         return Self.systemPalette[Int(raw % UInt64(Self.systemPalette.count))]
     }
     
-    private var font: Font {
-        #if os(tvOS)
-        .subheadline
-        #else
-        .headline
-        #endif
-    }
-    
     private var padding: CGFloat {
         #if os(tvOS)
         18

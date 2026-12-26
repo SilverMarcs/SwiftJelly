@@ -36,10 +36,7 @@ struct ContinueWatchingView: View {
         let loadItemsAction: @Sendable () async throws -> [BaseItemDto]
 
         var body: some View {
-            SectionContainer(
-                isVisible: showPlaceholder || hasResolvedItems,
-                showHeader: showPlaceholder || hasResolvedItems
-            ) {
+            SectionContainer(isVisible: showPlaceholder || hasResolvedItems) {
                 HorizontalShelf(spacing: spacing) {
                     ForEach(items, id: \.id) { item in
                         ContinueWatchingCard(
