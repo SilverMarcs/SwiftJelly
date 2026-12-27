@@ -242,7 +242,7 @@ import Observation
             }
         }
         controlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, change in
-            // A waiting report would equal the playing one before it (isPaused false),
+            // Waiting reports isPaused false like the playing report that follows,
             // so a seek or stall costs one progress POST instead of two.
             guard change.newValue != .waitingToPlayAtSpecifiedRate else { return }
             Task { @MainActor [weak self] in await self?.reportPlaybackState() }
