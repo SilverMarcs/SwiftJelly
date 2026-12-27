@@ -196,14 +196,14 @@ class ShowDetailViewModel {
 
     private var hasResolvedEpisodes: Bool { episodes.contains { $0.base != nil } }
 
-    private func applyEpisodeData(_ data: UserItemDataDto, episode: BaseItemDto) {
-        if let index = episodes.firstIndex(where: { $0.base?.id == episode.id }) {
+    private func applyEpisodeData(_ data: UserItemDataDto, episodeID: String?, seasonID: String?) {
+        if let index = episodes.firstIndex(where: { $0.base?.id == episodeID }) {
             episodes[index].base?.userData = data
         }
-        if let id = episode.seasonID, let index = episodesBySeason[id]?.firstIndex(where: { $0.id == episode.id }) {
-            episodesBySeason[id]?[index].userData = data
+        if let seasonID, let index = episodesBySeason[seasonID]?.firstIndex(where: { $0.id == episodeID }) {
+            episodesBySeason[seasonID]?[index].userData = data
         }
-        if nextEpisode?.id == episode.id { nextEpisode?.userData = data }
+        if nextEpisode?.id == episodeID { nextEpisode?.userData = data }
     }
 
     func markEpisodePlayed(_ episode: BaseItemDto) async {
@@ -211,7 +211,7 @@ class ShowDetailViewModel {
             let server = JFAPI.dataManager.server
             let data = try await JFAPI.toggleItemPlayedStatus(item: episode)
             guard server == JFAPI.dataManager.server else { return }
-            applyEpisodeData(data, episode: episode)
+            applyEpisodeData(data, episodeID: episode.id, seasonID: episode.seasonID)
             await refreshProgress()
         } catch {
             print("Toggle played failed: \(error)")
@@ -223,14 +223,35 @@ class ShowDetailViewModel {
         isMarkingSeasonWatched = true
         defer { isMarkingSeasonWatched = false }
         let server = JFAPI.dataManager.server
-        do {
-            for episode in episodes.compactMap({ $0.base }) where episode.userData?.isPlayed != true {
-                guard server == JFAPI.dataManager.server else { return }
-                guard let id = episode.id else { continue }
-                let data = try await JFAPI.markItemPlayed(itemId: id)
-                applyEpisodeData(data, episode: episode)
+        let unplayed: [(id: String, seasonID: String?)] = episodes.compactMap { item in
+            guard let episode = item.base, episode.userData?.isPlayed != true, let id = episode.id else { return nil }
+            return (id, episode.seasonID)
+        }
+        var failed = false
+        // Up to 4 requests in flight instead of one round trip per episode. After a failure or a
+        // server switch no new requests start; the ones in flight finish.
+        await withTaskGroup(of: Bool.self) { group in
+            var next = 0
+            var inFlight = 0
+            while true {
+                while inFlight < 4, next < unplayed.count, !failed, server == JFAPI.dataManager.server {
+                    let (id, seasonID) = unplayed[next]
+                    group.addTask { @MainActor in
+                        guard let data = try? await JFAPI.markItemPlayed(itemId: id) else { return false }
+                        if server == JFAPI.dataManager.server {
+                            self.applyEpisodeData(data, episodeID: id, seasonID: seasonID)
+                        }
+                        return true
+                    }
+                    next += 1
+                    inFlight += 1
+                }
+                guard let succeeded = await group.next() else { break }
+                inFlight -= 1
+                if !succeeded { failed = true }
             }
-        } catch {
+        }
+        if failed {
             seasonWatchError = "Some episodes could not be marked as watched. Please try again."
         }
         guard server == JFAPI.dataManager.server else { return }
