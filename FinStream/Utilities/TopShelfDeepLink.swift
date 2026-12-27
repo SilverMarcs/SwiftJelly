@@ -18,14 +18,6 @@ struct TopShelfDeepLink {
     let action: TopShelfDeepLinkAction
     let itemID: String
 
-    static func makeURL(action: TopShelfDeepLinkAction, itemID: String) -> URL? {
-        var components = URLComponents()
-        components.scheme = scheme
-        components.host = action.rawValue
-        components.path = "/\(itemID)"
-        return components.url
-    }
-
     static func parse(_ url: URL) -> TopShelfDeepLink? {
         guard url.scheme == scheme,
               let action = TopShelfDeepLinkAction(rawValue: url.host ?? "") else {

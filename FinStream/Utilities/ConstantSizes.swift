@@ -15,7 +15,3 @@ public var posterWidth: CGFloat {
     Device.isMacOrPad ? 165 : 110
     #endif
 }
-
-public var posterHeight: CGFloat {
-    posterWidth * 1.5
-}

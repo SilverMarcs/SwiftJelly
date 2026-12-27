@@ -25,21 +25,5 @@ extension JFAPI {
         let request = Paths.getGenres(parameters: parameters)
         return try await send(request, context: context).items ?? []
     }
-
-    // Unused atm
-    static func loadRandomItems(_ genre: String, limit: Int = 40) async throws -> [BaseItemDto] {
-        let context = try getAPIContext()
-        var parameters = Paths.GetItemsByUserIDParameters()
-        parameters.isRecursive = true
-        parameters.enableUserData = true
-        parameters.fields = .cardFields
-        parameters.includeItemTypes = [.movie, .series]
-        parameters.genres = [genre]
-        parameters.limit = limit
-        parameters.sortBy = ["Random"]
-
-        let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
-        return try await send(request, context: context).items ?? []
-    }
 }
 

@@ -87,11 +87,6 @@ final class DownloadManager: NSObject {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
-    func progress(for itemID: String) -> Double {
-        guard let r = downloads[itemID], r.totalBytes > 0 else { return 0 }
-        return min(1.0, Double(r.bytesWritten) / Double(r.totalBytes))
-    }
-
     func sortedRecords() -> [DownloadRecord] {
         downloads.values.sorted { $0.dateAdded > $1.dateAdded }
     }
