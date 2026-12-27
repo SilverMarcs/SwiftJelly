@@ -27,9 +27,6 @@ struct AVMediaPlayerViewTVOS: View {
                         playbackManager.playerDidDisappear()
                     }
                 )
-                // TODO: fix this; setting an ID here will cause the video player to flicker, when a new episode is loaded.
-                // .id("\(model.item.id ?? "")_\(model.nextEpisode?.id ?? "none")")
-                    .allowsTightening(!model.isAutoLoadingNext)
             } else if let model = playbackManager.viewModel, model.isLoading {
                 ProgressView()
                     .tint(.white)

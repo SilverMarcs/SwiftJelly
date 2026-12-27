@@ -13,11 +13,6 @@ struct AVPlayerMac<Overlay: View>: NSViewRepresentable {
     let player: AVPlayer?
     let overlay: Overlay
 
-    init(player: AVPlayer?) where Overlay == EmptyView {
-        self.player = player
-        self.overlay = EmptyView()
-    }
-
     init(player: AVPlayer?, @ViewBuilder overlay: () -> Overlay) {
         self.player = player
         self.overlay = overlay()
@@ -47,11 +42,6 @@ struct AVPlayerMac<Overlay: View>: NSViewRepresentable {
         var hostingView: NSHostingView<Overlay>?
 
         func installOverlay(in playerView: AVPlayerView, rootView: Overlay) {
-            if let hostingView {
-                hostingView.rootView = rootView
-                return
-            }
-
             let container = playerView.contentOverlayView ?? playerView
             let hostingView = NSHostingView(rootView: rootView)
             hostingView.translatesAutoresizingMaskIntoConstraints = false

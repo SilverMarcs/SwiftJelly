@@ -33,7 +33,6 @@ import Observation
     @ObservationIgnored private var lastProgressDate = Date.distantPast
     @ObservationIgnored private var recoveryAttempts = 0
     @ObservationIgnored private var isInBackground = false
-    @ObservationIgnored private var wasBackgrounded = false
 
     init(prepared: PreparedPlayback, player: AVPlayer) {
         self.prepared = prepared
@@ -161,14 +160,12 @@ import Observation
     func didEnterBackground() {
         guard !isStopped else { return }
         isInBackground = true
-        wasBackgrounded = true
         resumeTask?.cancel()
     }
 
     func didBecomeActive() {
-        guard !isStopped, wasBackgrounded else { return }
+        guard !isStopped, isInBackground else { return }
         isInBackground = false
-        wasBackgrounded = false
         let previous = resumeTask
         let generation = UUID()
         resumeGeneration = generation
@@ -308,7 +305,7 @@ import Observation
         // resources, rather than permanently abandoning native media selection.
         guard !isInBackground, resumeTask == nil, recoveryTask == nil else { return }
         updateSelection()
-        guard case .adapted = prepared.outcome, recoveryAttempts < 2 else {
+        guard prepared.adapter != nil, recoveryAttempts < 2 else {
             errorDescription = "This video could not be played. Please try again."
             return
         }

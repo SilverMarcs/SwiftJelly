@@ -14,9 +14,8 @@ final class PreparedPlayback {
     let encodingSessionIDs: [String]
     let resumeSeconds: Double
     let initialAudioIndex: Int?
-    let outcome: PlaybackPreparationOutcome
 
-    init(item: BaseItemDto, info: PlaybackInfoResponse, playerItem: AVPlayerItem, selection: PlaybackMediaSelection, context: JFAPI.APIContext?, adapter: LocalHLSAdapter? = nil, encodingSessionIDs: [String] = [], resumeSeconds: Double, initialAudioIndex: Int? = nil, outcome: PlaybackPreparationOutcome = .original) {
+    init(item: BaseItemDto, info: PlaybackInfoResponse, playerItem: AVPlayerItem, selection: PlaybackMediaSelection, context: JFAPI.APIContext?, adapter: LocalHLSAdapter? = nil, encodingSessionIDs: [String] = [], resumeSeconds: Double, initialAudioIndex: Int? = nil) {
         self.item = item
         self.info = info
         self.playerItem = playerItem
@@ -26,7 +25,6 @@ final class PreparedPlayback {
         self.encodingSessionIDs = encodingSessionIDs
         self.resumeSeconds = resumeSeconds
         self.initialAudioIndex = initialAudioIndex
-        self.outcome = outcome
     }
 
     func discard() {

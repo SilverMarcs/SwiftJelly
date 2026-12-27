@@ -10,10 +10,7 @@ import AVKit
 
 @MainActor
 final class NextEpisodeProposalViewController: AVContentProposalViewController {
-    var countdownDuration: Int = 0
-    
     private var remainingSeconds: Int = 0
-    private var countdownTimer: Timer?
     private var countdownTask: Task<Void, Never>?
     
     // MARK: - UI Components
@@ -99,10 +96,6 @@ final class NextEpisodeProposalViewController: AVContentProposalViewController {
         startCountdown()
     }
     
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-    }
-    
     override func viewWillDisappear(_ animated: Bool) {
         playerViewController?.playbackControlsIncludeTransportBar = true
         super.viewWillDisappear(animated)
@@ -179,12 +172,9 @@ final class NextEpisodeProposalViewController: AVContentProposalViewController {
     private func startCountdown() {
         // Determine initial remaining time from the proposal's automatic acceptance date
         remainingSeconds = computeInitialRemainingSeconds()
-        countdownDuration = remainingSeconds
         updateUpNextLabel()
 
-        // Cancel any previous task/timer
-        countdownTimer?.invalidate()
-        countdownTimer = nil
+        // Cancel any previous task
         countdownTask?.cancel()
 
         // Drive the countdown from the main actor using an async loop
@@ -197,8 +187,6 @@ final class NextEpisodeProposalViewController: AVContentProposalViewController {
     }
     
     private func stopCountdown() {
-        countdownTimer?.invalidate()
-        countdownTimer = nil
         countdownTask?.cancel()
         countdownTask = nil
     }

@@ -133,27 +133,25 @@ struct AVPlayerTvOS: UIViewControllerRepresentable {
         Task {
             let previewImage = await loadPreviewImage(for: nextEpisode)
             
-            await MainActor.run {
-                let proposal = AVContentProposal(
-                    contentTimeForTransition: proposalTime,
-                    title: title,
-                    previewImage: previewImage
-                )
+            let proposal = AVContentProposal(
+                contentTimeForTransition: proposalTime,
+                title: title,
+                previewImage: previewImage
+            )
 
-                var metadata: [AVMetadataItem] = []
+            var metadata: [AVMetadataItem] = []
 
-                if let overview = nextEpisode.overview {
-                    metadata.append(makeMetadataItem(.commonIdentifierDescription, value: overview))
-                }
-
-                if let rating = nextEpisode.officialRating {
-                    metadata.append(makeMetadataItem(.iTunesMetadataContentRating, value: rating))
-                }
-
-                proposal.metadata = metadata
-                proposal.automaticAcceptanceInterval = 0
-                playerItem.nextContentProposal = proposal
+            if let overview = nextEpisode.overview {
+                metadata.append(makeMetadataItem(.commonIdentifierDescription, value: overview))
             }
+
+            if let rating = nextEpisode.officialRating {
+                metadata.append(makeMetadataItem(.iTunesMetadataContentRating, value: rating))
+            }
+
+            proposal.metadata = metadata
+            proposal.automaticAcceptanceInterval = 0
+            playerItem.nextContentProposal = proposal
         }
     }
     

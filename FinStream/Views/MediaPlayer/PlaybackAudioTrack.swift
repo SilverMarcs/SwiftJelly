@@ -1,8 +1,7 @@
 import Foundation
 import JellyfinAPI
 
-struct PlaybackAudioTrack: Identifiable, Equatable {
-    let id: Int
+struct PlaybackAudioTrack {
     let index: Int
     let displayName: String
     let details: String
@@ -18,8 +17,7 @@ struct PlaybackAudioTrack: Identifiable, Equatable {
                 let languageName = languageCode
                     .flatMap { Locale.current.localizedString(forLanguageCode: $0) }
                     ?? stream.language
-                
-                
+
                 let titleComponents = [languageName, stream.comment]
                     .compactMap { $0 }
                     .filter { !$0.isEmpty }
@@ -27,8 +25,7 @@ struct PlaybackAudioTrack: Identifiable, Equatable {
                 let displayName = titleComponents.isEmpty
                     ? "Track \(index + 1)"
                     : titleComponents.joined(separator: " · ")
-                
-                
+
                 let subtitleComponents: [String?] = [
                     stream.codec?.uppercased(),
                     stream.channelLayout?.capitalized,
@@ -38,7 +35,6 @@ struct PlaybackAudioTrack: Identifiable, Equatable {
                 let subtitle = subtitleComponents.compactMap { $0 }.joined(separator: " · ")
 
                 return PlaybackAudioTrack(
-                    id: index,
                     index: index,
                     displayName: displayName,
                     details: subtitle,
