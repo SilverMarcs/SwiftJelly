@@ -5,6 +5,16 @@ import Foundation
 import JellyfinAPI
 
 enum MediaNavigationMarkerBuilder {
+    /// Jellyfin tags only chapters with an extracted image; untagged requests 404.
+    static func hasChapterArtwork(_ chapters: [ChapterInfo]?) -> Bool {
+        chapters?.contains { hasImageTag($0.imageTag) } ?? false
+    }
+
+    private static func hasImageTag(_ tag: String?) -> Bool {
+        guard let tag else { return false }
+        return !tag.isEmpty
+    }
+
     static func makeNavigationMarkerGroups(
         for item: BaseItemDto,
         chapters: [ChapterInfo]?,
@@ -93,7 +103,7 @@ enum MediaNavigationMarkerBuilder {
         chapters: [(index: Int, title: String, startSeconds: Double, imageTag: String?)]
     ) async -> [Int: Data] {
         await withTaskGroup(of: (Int, Data?).self, returning: [Int: Data].self) { group in
-            for chapter in chapters {
+            for chapter in chapters where hasImageTag(chapter.imageTag) {
                 group.addTask {
                     let data = await fetchChapterArtworkData(
                         for: item,

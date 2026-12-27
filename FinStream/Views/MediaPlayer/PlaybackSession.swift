@@ -100,6 +100,7 @@ import Observation
             item.externalMetadata = metadata
 
             #if os(tvOS)
+            guard MediaNavigationMarkerBuilder.hasChapterArtwork(prepared.item.chapters) else { return }
             let illustratedChapters = await MediaNavigationMarkerBuilder.makeNavigationMarkerGroups(
                 for: prepared.item, chapters: prepared.item.chapters,
                 durationSeconds: self?.durationSeconds
