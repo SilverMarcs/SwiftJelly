@@ -25,8 +25,8 @@ struct HeroCarouselView: View {
 
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @State private var scrollX: CGFloat = 0
-    @State private var containerWidth: CGFloat = 0
+    /// Written every scroll frame. Kept out of this view's state so a swipe doesn't re-run this body.
+    @State private var position = HeroPagePosition()
     @State private var isUserScrolling = false
     @State private var isVisible = false
     /// The page shown by the page control. Only updated once a swipe settles, so the control
@@ -70,17 +70,6 @@ struct HeroCarouselView: View {
     /// Draws the backdrop wider than its page so the parallax pan never reveals an edge.
     private let overscanRatio: CGFloat = 1.4
 
-    /// Continuous page position, e.g. `1.5` is halfway between pages 1 and 2.
-    private var fraction: CGFloat {
-        guard containerWidth > 0 else { return 0 }
-        return scrollX / containerWidth
-    }
-
-    private var nearestIndex: Int {
-        guard !items.isEmpty else { return 0 }
-        return min(max(Int(fraction.rounded()), 0), items.count - 1)
-    }
-
     private var parallaxCarousel: some View {
         ScrollViewReader { proxy in
             ZStack(alignment: .bottom) {
@@ -105,15 +94,15 @@ struct HeroCarouselView: View {
                 .scrollIndicators(.hidden)
                 .scrollTargetBehavior(.paging)
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, newX in
-                    scrollX = newX
+                    position.update(offset: newX)
                 }
                 .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.width } action: { _, newWidth in
-                    containerWidth = newWidth
+                    position.update(width: newWidth)
                 }
                 .onScrollPhaseChange { _, newPhase in
                     isUserScrolling = newPhase != .idle
                     if newPhase == .idle {
-                        currentPage = nearestIndex
+                        currentPage = position.nearestIndex(count: items.count)
                     }
                 }
                 .stretchy()
@@ -133,16 +122,8 @@ struct HeroCarouselView: View {
 
     /// Foreground content stays in place and cross-fades with the scroll position.
     private var detailsLayer: some View {
-        ZStack {
-            ForEach(items.indices, id: \.self) { index in
-                let distance = abs(CGFloat(index) - fraction)
-                if distance < 1 {
-                    hero(item: itemBinding(at: index), showsBackground: false)
-                        .id(items[index].id)
-                        .opacity(Double(1 - distance * 2))
-                        .allowsHitTesting(index == nearestIndex)
-                }
-            }
+        HeroDetailsLayer(position: position, itemIDs: items.map(\.id)) { index in
+            hero(item: itemBinding(at: index), showsBackground: false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, items.count > 1 ? 36 : 0)
@@ -494,3 +475,74 @@ struct HeroCarouselView: View {
     }
     #endif
 }
+
+#if os(iOS)
+/// The carousel's scroll position. Only `HeroPageFade` reads the per-frame offset; everything else
+/// reads the page values, which change a few times per swipe, so the heroes aren't rebuilt per frame.
+@Observable
+final class HeroPagePosition {
+    @ObservationIgnored private var offset: CGFloat = 0
+    @ObservationIgnored private var width: CGFloat = 0
+    /// Continuous page position, e.g. `1.5` is halfway between pages 1 and 2.
+    private(set) var fraction: CGFloat = 0
+    /// The page at or before `fraction`.
+    private(set) var leadingPage = 0
+    /// Whether the scroll rests between two pages, so both are on screen.
+    private(set) var isBetweenPages = false
+    private(set) var roundedPage = 0
+
+    func update(offset: CGFloat? = nil, width: CGFloat? = nil) {
+        if let offset { self.offset = offset }
+        if let width { self.width = width }
+        let newFraction = self.width > 0 ? self.offset / self.width : 0
+        if fraction != newFraction { fraction = newFraction }
+        let leading = newFraction.rounded(.down)
+        let newLeadingPage = Int(leading)
+        if leadingPage != newLeadingPage { leadingPage = newLeadingPage }
+        let between = newFraction != leading
+        if isBetweenPages != between { isBetweenPages = between }
+        let rounded = Int(newFraction.rounded())
+        if roundedPage != rounded { roundedPage = rounded }
+    }
+
+    func nearestIndex(count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return min(max(roundedPage, 0), count - 1)
+    }
+
+    /// Pages less than one page away from `fraction`.
+    func visiblePages(count: Int) -> [Int] {
+        let pages = isBetweenPages ? [leadingPage, leadingPage + 1] : [leadingPage]
+        return pages.filter { (0..<count).contains($0) }
+    }
+}
+
+/// Foreground content stays in place and cross-fades with the scroll position.
+private struct HeroDetailsLayer<Page: View>: View {
+    let position: HeroPagePosition
+    let itemIDs: [String?]
+    @ViewBuilder let page: (Int) -> Page
+
+    var body: some View {
+        let nearest = position.nearestIndex(count: itemIDs.count)
+        ZStack {
+            ForEach(position.visiblePages(count: itemIDs.count), id: \.self) { index in
+                page(index)
+                    .id(itemIDs[index])
+                    .modifier(HeroPageFade(position: position, index: index))
+                    .allowsHitTesting(index == nearest)
+            }
+        }
+    }
+}
+
+/// The only view that reads the per-frame scroll position.
+private struct HeroPageFade: ViewModifier {
+    let position: HeroPagePosition
+    let index: Int
+
+    func body(content: Content) -> some View {
+        content.opacity(Double(1 - abs(CGFloat(index) - position.fraction) * 2))
+    }
+}
+#endif
