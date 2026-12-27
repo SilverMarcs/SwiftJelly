@@ -50,10 +50,8 @@ struct ShowSeasonsView: View {
                 Text("Seasons").tag(nil as BaseItemDto?)
             }
             
-            if !vm.seasons.isEmpty {
-                ForEach(vm.seasons) { season in
-                    Text(season.name ?? "Season").tag(season as BaseItemDto)
-                }
+            ForEach(vm.seasons) { season in
+                Text(season.name ?? "Season").tag(season as BaseItemDto)
             }
         }
         .scenePadding(.horizontal)

@@ -88,7 +88,7 @@ struct DownloadsLibraryCard: View {
                 urls.append(url)
             }
         }
-        // Stable random order keyed off the set of IDs so it doesn't reshuffle
+        // Stable random order seeded by the image count so it doesn't reshuffle
         // on every redraw.
         var rng = SystemRandomNumberGeneratorWithSeed(seed: UInt64(urls.count))
         urls.shuffle(using: &rng)

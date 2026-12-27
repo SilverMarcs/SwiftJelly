@@ -58,7 +58,6 @@ struct SeriesDownloadRow: View {
     private var accessory: some View {
         if anyDownloading {
             ProgressView()
-                // .controlSize(.small)
         }
     }
 
