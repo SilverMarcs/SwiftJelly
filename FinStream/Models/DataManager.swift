@@ -21,8 +21,8 @@ import JellyfinAPI
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init() {
-        migrateFromICloudIfNeeded()
         loadServers()
+        migrateFromICloudIfNeeded()
     }
 
     var server: Server? {
@@ -70,16 +70,35 @@ import JellyfinAPI
         defaults.set(activeServerID, forKey: activeServerKey)
     }
 
+    /// Servers used to live in iCloud key-value storage; copy them over once. The store answers
+    /// through a synchronous call to its daemon, which held up the first frame (indefinitely when
+    /// the daemon doesn't answer), so it is read off the main thread and only when a key is missing.
     private func migrateFromICloudIfNeeded() {
         guard !defaults.bool(forKey: migrationKey) else { return }
-        let kvs = NSUbiquitousKeyValueStore.default
-        kvs.synchronize()
-        if defaults.data(forKey: serversKey) == nil, let data = kvs.data(forKey: serversKey) {
-            defaults.set(data, forKey: serversKey)
+        guard defaults.data(forKey: serversKey) == nil || defaults.string(forKey: activeServerKey) == nil else {
+            defaults.set(true, forKey: migrationKey)
+            return
         }
-        if defaults.string(forKey: activeServerKey) == nil, let active = kvs.string(forKey: activeServerKey) {
+        let serversKey = serversKey
+        let activeServerKey = activeServerKey
+        Task.detached(priority: .utility) {
+            let kvs = NSUbiquitousKeyValueStore.default
+            kvs.synchronize()
+            let data = kvs.data(forKey: serversKey)
+            let active = kvs.string(forKey: activeServerKey)
+            await self.finishICloudMigration(serversData: data, activeServerID: active)
+        }
+    }
+
+    private func finishICloudMigration(serversData: Data?, activeServerID active: String?) {
+        if defaults.data(forKey: serversKey) == nil, let serversData {
+            defaults.set(serversData, forKey: serversKey)
+        }
+        if defaults.string(forKey: activeServerKey) == nil, let active {
             defaults.set(active, forKey: activeServerKey)
         }
         defaults.set(true, forKey: migrationKey)
+        // Servers added while the store was being read take precedence.
+        if servers.isEmpty { loadServers() }
     }
 }
