@@ -136,7 +136,9 @@ struct HeroCarouselView: View {
             numberOfPages: items.count,
             currentPage: min(currentPage, max(items.count - 1, 0)),
             duration: autoScrollInterval,
-            isPaused: isUserScrolling || !isVisible,
+            // A full-screen player covers Home without making it disappear, so the timer
+            // would keep paging (and rebuilding pages) behind the video.
+            isPaused: isUserScrolling || !isVisible || PlaybackManager.shared.isPlayerPresented,
             tint: .white
         ) { newPage, isScrubbing in
             guard items.indices.contains(newPage) else { return }
@@ -304,6 +306,8 @@ struct HeroCarouselView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(8))
                 guard !Task.isCancelled else { return }
+                // Don't page behind a full-screen player.
+                guard !PlaybackManager.shared.isPlayerPresented else { continue }
                 #if os(tvOS)
                 // Rotating while the hero is visible would rebuild it and steal focus from Play.
                 guard belowFold else { continue }
