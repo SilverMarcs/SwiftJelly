@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import JellyfinAPI
 
@@ -18,9 +19,7 @@ final class RelatedContentViewController: UIViewController {
         view.showsHorizontalScrollIndicator = false
         view.dataSource = self
         view.delegate = self
-#if os(tvOS)
         view.remembersLastFocusedIndexPath = true
-#endif
         view.register(RelatedContentCollectionViewCell.self, forCellWithReuseIdentifier: RelatedContentCollectionViewCell.reuseIdentifier)
         return view
     }()
@@ -80,7 +79,7 @@ final class RelatedContentViewController: UIViewController {
         defer { loadingIndicator.stopAnimating() }
         do {
             let similar = try await JFAPI.loadSimilarItems(for: item, limit: 7)
-            items = Array(similar.prefix(7))
+            items = similar
             collectionView.reloadData()
         } catch {
             items = []
@@ -94,7 +93,10 @@ final class RelatedContentViewController: UIViewController {
         // Pause current playback when navigating to related content
         PlaybackManager.shared.pausePlayback()
         
-        let destination = MediaNavigationDestinationBuilder.viewController(for: item)
+        let destination = UIHostingController(rootView: NavigationStack {
+            MediaDestinationView(item: item)
+                .navigationRouteDestinations()
+        })
         destination.modalPresentationStyle = .fullScreen
         present(destination, animated: true)
     }

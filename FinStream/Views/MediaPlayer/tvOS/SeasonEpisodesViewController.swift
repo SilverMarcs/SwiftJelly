@@ -20,9 +20,7 @@ final class SeasonEpisodesViewController: UIViewController {
         view.showsHorizontalScrollIndicator = false
         view.dataSource = self
         view.delegate = self
-#if os(tvOS)
         view.remembersLastFocusedIndexPath = true
-#endif
         view.register(SeasonEpisodeCollectionViewCell.self, forCellWithReuseIdentifier: SeasonEpisodeCollectionViewCell.reuseIdentifier)
         return view
     }()
