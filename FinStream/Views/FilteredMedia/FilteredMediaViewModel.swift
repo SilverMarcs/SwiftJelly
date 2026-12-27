@@ -73,7 +73,6 @@ class FilteredMediaViewModel {
         parameters.enableUserData = true
         parameters.fields = .cardFields
         
-        // Apply sort option
         switch sortOption {
         case .none:
             break

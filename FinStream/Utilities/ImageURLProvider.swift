@@ -24,7 +24,7 @@ enum ImageURLProvider {
     }
 
     /// - Parameters:
-    ///   - person: The BaseItemPerson to get image for
+    ///   - personId: The ID of the person to get the image for
     /// - Returns: URL for the person's image or nil if not available
     static func personImageURL(for personId: String?) -> URL? {
         guard let id = personId else { return nil }

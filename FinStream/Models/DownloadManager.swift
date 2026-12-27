@@ -37,7 +37,6 @@ final class DownloadManager: NSObject {
     /// can retry from the UI on a failed record.
     @ObservationIgnored private lazy var session: URLSession = {
         let config = URLSessionConfiguration.default
-        config.allowsCellularAccess = true
         config.waitsForConnectivity = true
         return URLSession(configuration: config, delegate: self, delegateQueue: .main)
     }()
@@ -259,7 +258,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
         task: URLSessionTask,
         didCompleteWithError error: Error?
     ) {
-        guard let error else { return }
+        guard error != nil else { return }
         MainActor.assumeIsolated {
             let itemID = task.taskDescription ?? ""
             // User-initiated cancel removes the record before this fires;
@@ -267,7 +266,6 @@ extension DownloadManager: URLSessionDownloadDelegate {
             guard var record = downloads[itemID] else { return }
             // Anything else (network drop, suspension, server error) is a failure.
             // The user can retry from the UI.
-            _ = error
             record.status = .failed
             downloads[itemID] = record
             tasks[itemID] = nil

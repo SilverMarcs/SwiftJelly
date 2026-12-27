@@ -38,7 +38,6 @@ extension PlaybackInfoResponse {
         let playbackURL: URL
         let playMethod: PlayMethod
         
-        // Check if we need to transcode
         if let transcodingURL = mediaSource.transcodingURL {
             guard let fullURL = client.fullURL(with: transcodingURL) else {
                 throw PlaybackError.invalidTranscodeURL
@@ -46,7 +45,6 @@ extension PlaybackInfoResponse {
             playbackURL = fullURL
             playMethod = .transcode
         } else {
-            // Direct play
             let streamParameters = Paths.GetVideoStreamParameters(
                 isStatic: true,
                 tag: item.etag,
