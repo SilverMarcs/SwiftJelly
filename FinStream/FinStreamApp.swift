@@ -49,9 +49,12 @@ struct FinStreamApp: App {
     init() {
         AVPlayer.isObservationEnabled = true
         #if !os(macOS)
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .moviePlayback)
-        try? session.setActive(true)
+        // Only the category is set at launch, off the main thread: both calls block, and activating
+        // here interrupted other apps' audio as soon as FinStream opened. Playback activates the
+        // session itself when it starts (PlaybackSession.start).
+        Task.detached(priority: .utility) {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        }
         #endif
         #if os(iOS)
         // Register BGContinuedProcessingTask handler before any submit() call.
