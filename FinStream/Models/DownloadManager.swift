@@ -32,6 +32,9 @@ final class DownloadManager: NSObject {
     private(set) var downloads: [String: DownloadRecord] = [:]
 
     @ObservationIgnored private var tasks: [String: URLSessionDownloadTask] = [:]
+    /// URLSession reports every received chunk. Publishing each one would invalidate
+    /// every `downloads` observer and update the Live Activity thousands of times.
+    @ObservationIgnored private var lastPublishedProgress: [String: (uptime: TimeInterval, bytes: Int64)] = [:]
 
     /// Foreground-only session. Tasks die when the app is suspended; the user
     /// can retry from the UI on a failed record.
@@ -124,6 +127,7 @@ final class DownloadManager: NSObject {
             let task = session.downloadTask(with: url)
             task.taskDescription = itemID
             tasks[itemID] = task
+            lastPublishedProgress[itemID] = nil
             task.resume()
             // Grid and season rows omit cast and chapter metadata. Fetch only for saved titles.
             if item.chapters == nil, let context = try? JFAPI.getAPIContext() {
@@ -149,6 +153,7 @@ final class DownloadManager: NSObject {
     func cancelDownload(for itemID: String) {
         tasks[itemID]?.cancel()
         tasks[itemID] = nil
+        lastPublishedProgress[itemID] = nil
         downloads[itemID] = nil
         try? FileManager.default
             .contentsOfDirectory(at: downloadsDirectory, includingPropertiesForKeys: nil)
@@ -167,6 +172,7 @@ final class DownloadManager: NSObject {
         }
         tasks[itemID]?.cancel()
         tasks[itemID] = nil
+        lastPublishedProgress[itemID] = nil
         downloads[itemID] = nil
         saveMetadata()
         #if os(iOS)
@@ -182,6 +188,18 @@ final class DownloadManager: NSObject {
             return
         }
         downloads = decoded
+    }
+
+    /// At most about 4 updates a second, or one per 1% of progress, plus the last chunk.
+    /// Completion and failure always write the final state.
+    private func shouldPublishProgress(itemID: String, written: Int64, expected: Int64) -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        if let last = lastPublishedProgress[itemID], now - last.uptime < 0.25,
+           expected <= 0 || (written < expected && written - last.bytes < expected / 100) {
+            return false
+        }
+        lastPublishedProgress[itemID] = (now, written)
+        return true
     }
 
     private func saveMetadata() {
@@ -209,6 +227,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
                 record.status = .failed
                 downloads[itemID] = record
                 tasks[itemID] = nil
+                lastPublishedProgress[itemID] = nil
                 saveMetadata()
                 #if os(iOS)
                 DownloadActivityCoordinator.shared.stopTracking(itemID: itemID, success: false)
@@ -230,6 +249,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
             }
             downloads[itemID] = record
             tasks[itemID] = nil
+            lastPublishedProgress[itemID] = nil
             saveMetadata()
             #if os(iOS)
             DownloadActivityCoordinator.shared.stopTracking(itemID: itemID)
@@ -246,7 +266,9 @@ extension DownloadManager: URLSessionDownloadDelegate {
     ) {
         MainActor.assumeIsolated {
             let itemID = downloadTask.taskDescription ?? ""
-            guard var record = downloads[itemID] else { return }
+            guard var record = downloads[itemID],
+                  shouldPublishProgress(itemID: itemID, written: totalBytesWritten, expected: totalBytesExpectedToWrite)
+            else { return }
             record.bytesWritten = totalBytesWritten
             record.totalBytes = max(record.totalBytes, totalBytesExpectedToWrite)
             downloads[itemID] = record
@@ -276,6 +298,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
             record.status = .failed
             downloads[itemID] = record
             tasks[itemID] = nil
+            lastPublishedProgress[itemID] = nil
             saveMetadata()
             #if os(iOS)
             DownloadActivityCoordinator.shared.stopTracking(itemID: itemID, success: false)
