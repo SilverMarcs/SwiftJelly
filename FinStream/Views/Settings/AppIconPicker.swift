@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-#if os(iOS) || os(tvOS) || os(visionOS)
+#if os(iOS) || os(tvOS)
 struct AppIconPicker: View {
     @State private var currentIcon: String? = UIApplication.shared.alternateIconName
 

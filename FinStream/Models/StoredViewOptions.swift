@@ -1,5 +1,5 @@
 //
-//  ViewOptions.swift
+//  StoredViewOptions.swift
 //  SwiftJelly
 //
 //  Created by Julian Baumann on 27.12.25.

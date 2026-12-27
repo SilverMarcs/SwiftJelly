@@ -17,7 +17,6 @@ struct Server: Identifiable, Codable, Hashable {
     var accessToken: String?
     var jellyfinUserID: String? // The actual Jellyfin user ID from authentication
 
-    // Computed property to check if user is authenticated
     var isAuthenticated: Bool {
         return username != nil && accessToken != nil && jellyfinUserID != nil
     }

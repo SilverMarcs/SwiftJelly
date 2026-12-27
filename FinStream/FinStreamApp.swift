@@ -53,7 +53,6 @@ struct FinStreamApp: App {
         try? session.setCategory(.playback, mode: .moviePlayback)
         try? session.setActive(true)
         #endif
-        _ = PlaybackManager.shared
         #if os(iOS)
         // Register BGContinuedProcessingTask handler before any submit() call.
         DownloadActivityCoordinator.register()

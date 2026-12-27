@@ -11,10 +11,6 @@ import Foundation
 public struct ViewListItem<T: Equatable>: Identifiable, Equatable {
     public var id: String
     public var base: T?
-    
-    public static func == (lhs: ViewListItem<T>, rhs: ViewListItem<T>) -> Bool {
-        lhs.id == rhs.id && lhs.base == rhs.base
-    }
 }
 
 extension Array {

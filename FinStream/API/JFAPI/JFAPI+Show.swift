@@ -66,9 +66,7 @@ extension JFAPI {
         parameters.enableUserData = true
         parameters.fields = .cardFields
         
-        var show = BaseItemDto()
-        show.id = seriesID
-        let request = Paths.getEpisodes(seriesID: show.id ?? "", parameters: parameters)
+        let request = Paths.getEpisodes(seriesID: seriesID, parameters: parameters)
         return try await send(request, context: context).items ?? []
     }
     

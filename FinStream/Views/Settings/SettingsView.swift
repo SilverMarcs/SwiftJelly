@@ -9,8 +9,6 @@ import SwiftUI
 import SwiftMediaViewer
 
 struct SettingsView: View {
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @AppStorage("showAppIconPicker") private var showAppIconPicker = false
     @State private var easterEggTapCount = 0
 
