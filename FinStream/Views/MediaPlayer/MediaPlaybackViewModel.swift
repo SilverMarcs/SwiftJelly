@@ -15,6 +15,8 @@ import Observation
     private var preferredAudioLanguage: String?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
+    /// Holds off the 1 s prefetch tick: a `nil` retry date means the lookup found no next episode.
+    @ObservationIgnored private var nextEpisodeLookupHold: (generation: UUID, itemID: String?, retryAt: ContinuousClock.Instant?)?
     @ObservationIgnored private var markers = MediaChapterMarkers(introRangeSeconds: nil, creditsStartSeconds: nil)
     #if os(macOS)
     @ObservationIgnored private var playbackEndObserver: NSObjectProtocol?
@@ -212,12 +214,21 @@ import Observation
     private func prefetchNextEpisodeIfNeeded() async {
         guard item.type == .episode, nextEpisode == nil, !isFetchingNextEpisode,
               durationSeconds > 0, durationSeconds - currentSeconds <= 120 else { return }
+        if let hold = nextEpisodeLookupHold, hold.generation == generation, hold.itemID == item.id {
+            guard let retryAt = hold.retryAt, ContinuousClock.now >= retryAt else { return }
+        }
         let id = item.id
         let activeGeneration = generation
         isFetchingNextEpisode = true
-        let next = try? await JFAPI.loadNextEpisode(after: item)
-        guard generation == activeGeneration, item.id == id else { return }
+        do {
+            let next = try await JFAPI.loadNextEpisode(after: item)
+            guard generation == activeGeneration, item.id == id else { return }
+            nextEpisode = next
+            nextEpisodeLookupHold = next == nil ? (activeGeneration, id, nil) : nil
+        } catch {
+            guard generation == activeGeneration, item.id == id else { return }
+            nextEpisodeLookupHold = (activeGeneration, id, .now + .seconds(15))
+        }
         isFetchingNextEpisode = false
-        nextEpisode = next
     }
 }
