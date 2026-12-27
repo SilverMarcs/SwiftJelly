@@ -39,6 +39,9 @@ struct HeroCarouselView: View {
     @Namespace private var heroNamespace
     @FocusState private var playButtonFocused: Bool
     @State private var navigationButtonToRetain: HeroCarouselNavigationButton?
+    /// Whether the hero already moved on while scrolled out of view. One page is enough for the
+    /// user to find a new item on return; each further page loaded a full-screen backdrop nobody saw.
+    @State private var advancedWhileHidden = false
     @FocusState private var focusedNavigationButton: HeroCarouselNavigationButton?
     /// The invisible target past either end of the action row; see `pageEdge`.
     @FocusState private var focusedPageEdge: HeroCarouselNavigationButton?
@@ -247,6 +250,7 @@ struct HeroCarouselView: View {
         .onChange(of: belowFold) { _, isBelow in
             // Fold snapping moves the viewport but not focus, so pull focus back onto the hero.
             if !isBelow { focusPlayButton() }
+            advancedWhileHidden = false
             startAutoScroll()
         }
         #endif
@@ -310,10 +314,13 @@ struct HeroCarouselView: View {
                 guard !PlaybackManager.shared.isPlayerPresented else { continue }
                 #if os(tvOS)
                 // Rotating while the hero is visible would rebuild it and steal focus from Play.
-                guard belowFold else { continue }
+                guard belowFold, !advancedWhileHidden else { continue }
                 #endif
                 let nextIndex = (currentIndex + 1) % items.count
                 showItem(at: nextIndex, forward: true)
+                #if os(tvOS)
+                advancedWhileHidden = true
+                #endif
 
                 #if os(tvOS)
                 if let focusedNavigationButton {
