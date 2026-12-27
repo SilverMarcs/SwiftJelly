@@ -39,13 +39,18 @@ struct GenreCarouselView: View {
 @Observable
 final class HomeGenres {
     private(set) var items: [ViewListItem<BaseItemDto>] = withPlaceholderItems(size: 10)
+    /// The server the current genres came from. Returning to Home keeps them instead of refetching and reshuffling.
+    @ObservationIgnored private var loadedServer: Server?
 
-    func load() async {
+    func load(for server: Server?) async {
+        if let loadedServer, loadedServer == server { return }
+        loadedServer = nil
         items = withPlaceholderItems(size: 10)
         do {
             let genres = try await JFAPI.loadGenres()
             try Task.checkCancellation()
             items.update(with: genres.shuffled())
+            loadedServer = server
         } catch {
             if !Task.isCancelled { items = [] }
         }
