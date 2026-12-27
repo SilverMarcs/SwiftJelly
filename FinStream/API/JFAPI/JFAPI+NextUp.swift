@@ -92,6 +92,7 @@ extension JFAPI {
         parameters.fields = .cardFields
         parameters.limit = limit
         parameters.seriesID = seriesID
+        parameters.enableTotalRecordCount = false
         let request = Paths.getNextUp(parameters: parameters)
         let items = try await send(request, context: context).items ?? []
         
@@ -109,6 +110,7 @@ extension JFAPI {
         parameters.enableUserData = true
         parameters.fields = .cardFields
         parameters.limit = limit
+        parameters.enableTotalRecordCount = false
         let items = try await send(Paths.getResumeItems(parameters: parameters), context: context).items ?? []
 
         return items
