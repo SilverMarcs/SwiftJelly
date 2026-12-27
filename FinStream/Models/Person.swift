@@ -12,6 +12,7 @@ struct Person: Hashable, Identifiable {
     let id: String
     let name: String
     let subtitle: String?
+    let imageTag: String?
 }
 
 // MARK: - Convenience Initializers
@@ -21,6 +22,7 @@ extension Person {
         self.id = person.id ?? ""
         self.name = person.name ?? "Unknown"
         self.subtitle = person.role
+        self.imageTag = person.primaryImageTag
     }
     
     /// Initialize from BaseItemDto (person search results)
@@ -28,5 +30,6 @@ extension Person {
         self.id = item.id ?? ""
         self.name = item.name ?? "Unknown"
         self.subtitle = nil
+        self.imageTag = item.imageTags?[ImageType.primary.rawValue]
     }
 }

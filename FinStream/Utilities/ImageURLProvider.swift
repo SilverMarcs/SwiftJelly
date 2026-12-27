@@ -23,13 +23,11 @@ enum ImageURLProvider {
         return url(forItemID: id, imageType: kind, width: maxWidth ?? width, tag: tag)
     }
 
-    /// - Parameters:
-    ///   - person: The BaseItemPerson to get image for
-    /// - Returns: URL for the person's image or nil if not available
-    static func personImageURL(for personId: String?) -> URL? {
-        guard let id = personId else { return nil }
+    /// Nil when the person has no primary image tag, so no request is made for a missing image.
+    static func personImageURL(for person: Person) -> URL? {
+        guard !person.id.isEmpty, let tag = person.imageTag, !tag.isEmpty else { return nil }
 
-        return url(forItemID: id, imageType: .primary, width: 400)
+        return url(forItemID: person.id, imageType: .primary, width: 400, tag: tag)
     }
 
     /// Works for any server, not just the active one. The user may have no image set.
