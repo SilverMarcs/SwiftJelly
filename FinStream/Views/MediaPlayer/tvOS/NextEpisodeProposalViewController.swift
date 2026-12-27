@@ -180,7 +180,12 @@ final class NextEpisodeProposalViewController: AVContentProposalViewController {
         // Drive the countdown from the main actor using an async loop
         countdownTask = Task { @MainActor in
             while !Task.isCancelled && self.remainingSeconds > 0 {
-                try? await Task.sleep(for: .seconds(1))
+                // A cancelled sleep must not tick: the last tick auto-accepts after the user deferred.
+                do {
+                    try await Task.sleep(for: .seconds(1))
+                    // A sleep that already finished can still resume after stopCountdown().
+                    try Task.checkCancellation()
+                } catch { return }
                 self.tickCountdown()
             }
         }
