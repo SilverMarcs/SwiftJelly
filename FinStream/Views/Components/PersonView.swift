@@ -8,27 +8,25 @@ struct PersonView: View {
     var body: some View {
         NavigationLink(value: NavigationRoute.person(person)) {
             LabelStack {
-                if let url = ImageURLProvider.personImageURL(for: person.id) {
-                    CachedAsyncImage(url: url, targetSize: Int(imageSize * 2)) {
-                        Image(systemName: "person.fill")
-                            .font(.title)
-                            .foregroundStyle(.secondary)
-                    }
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: imageSize, height: imageSize)
-                    .background(.background.secondary)
-                    .overlay {
-                        Circle()
-                            .strokeBorder(.tertiary, lineWidth: 0.5)
-                    }
-                    #if !os(macOS)
-                    .hoverEffect(.highlight)
-                    #endif
-                    #if !os(tvOS)
-                    .clipShape(.circle)
-                    .clipped()
-                    #endif
+                CachedAsyncImage(url: ImageURLProvider.personImageURL(for: person), targetSize: Int(imageSize * 2)) {
+                    Image(systemName: "person.fill")
+                        .font(.title)
+                        .foregroundStyle(.secondary)
                 }
+                .aspectRatio(contentMode: .fill)
+                .frame(width: imageSize, height: imageSize)
+                .background(.background.secondary)
+                .overlay {
+                    Circle()
+                        .strokeBorder(.tertiary, lineWidth: 0.5)
+                }
+                #if !os(macOS)
+                .hoverEffect(.highlight)
+                #endif
+                #if !os(tvOS)
+                .clipShape(.circle)
+                .clipped()
+                #endif
                 
                 Text(person.name)
                     .font(.caption)
@@ -63,5 +61,5 @@ struct PersonView: View {
 
 
 #Preview {
-    PersonView(person: Person(id: "", name: "Test", subtitle: "Actor"))
+    PersonView(person: Person(id: "", name: "Test", subtitle: "Actor", imageTag: nil))
 }
