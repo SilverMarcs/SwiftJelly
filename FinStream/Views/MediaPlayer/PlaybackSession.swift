@@ -241,7 +241,10 @@ import Observation
                 self.handleFailure()
             }
         }
-        controlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, _ in
+        controlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, change in
+            // A waiting report would equal the playing one before it (isPaused false),
+            // so a seek or stall costs one progress POST instead of two.
+            guard change.newValue != .waitingToPlayAtSpecifiedRate else { return }
             Task { @MainActor [weak self] in await self?.reportPlaybackState() }
         }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 1), queue: .main) { [weak self] time in
