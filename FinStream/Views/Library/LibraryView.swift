@@ -18,7 +18,7 @@ struct LibraryView: View {
     #endif
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: columnMinimumWidth), spacing: columnSpacing)]
+        [GridItem(.adaptive(minimum: columnMinimumWidth), spacing: gridSpacing)]
     }
 
     var body: some View {
@@ -129,16 +129,6 @@ struct LibraryView: View {
         500
         #else
         250
-        #endif
-    }
-    
-    private var columnMinimumHeight: CGFloat { columnMinimumWidth * 0.5625 } // 16:9 Aspect Ratio
-
-    private var columnSpacing: CGFloat {
-        #if os(tvOS)
-        48
-        #else
-        16
         #endif
     }
 

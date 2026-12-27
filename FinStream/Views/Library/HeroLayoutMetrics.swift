@@ -10,8 +10,6 @@ enum HeroLayoutMetrics {
         isCompact ? 672 : 525
         #elseif os(macOS)
         550
-        #else
-        500
         #endif
     }
 }
