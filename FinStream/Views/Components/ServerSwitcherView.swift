@@ -140,7 +140,7 @@ private struct ProfileCard: View {
     // Unclipped on tvOS so the button's circular border shape drives the focus effect.
     private var avatar: some View {
         Group {
-            if let url = ImageURLProvider.userImageURL(for: server) {
+            if let url = ImageURLProvider.userImageURL(for: server, maxWidth: 256) {
                 CachedAsyncImage(url: url, targetSize: Int(avatarSize * 2)) {
                     placeholder
                 }

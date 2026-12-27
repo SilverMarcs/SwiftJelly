@@ -33,9 +33,12 @@ enum ImageURLProvider {
     }
 
     /// Works for any server, not just the active one. The user may have no image set.
-    static func userImageURL(for server: Server) -> URL? {
+    static func userImageURL(for server: Server, maxWidth: Int = 128) -> URL? {
         guard let userID = server.jellyfinUserID else { return nil }
-        return server.url.appending(path: "Users/\(userID)/Images/Primary").appending(queryItems: [URLQueryItem(name: "maxWidth", value: "256")])
+        return server.url.appending(path: "Users/\(userID)/Images/Primary").appending(queryItems: [
+            URLQueryItem(name: "maxWidth", value: String(maxWidth)),
+            URLQueryItem(name: "quality", value: String(compressedQuality)),
+        ])
     }
 
     /// Builds a series image URL for episode items when available.
@@ -89,10 +92,17 @@ enum ImageURLProvider {
 }
 
 private extension ImageURLProvider {
+    /// Without `quality` the server encodes near q100, about 3x the bytes of q85.
+    /// Backdrops and logos keep the server default (banding on large screens, alpha).
+    static let compressedQuality = 85
+
     static func url(forItemID id: String, imageType: ImageType, width: Int, tag: String? = nil) -> URL? {
         guard let client = try? JFAPI.getClient() else { return nil }
         var parameters = Paths.GetItemImageParameters()
         parameters.maxWidth = width
+        if imageType == .primary || imageType == .thumb {
+            parameters.quality = compressedQuality
+        }
         parameters.tag = tag
         let request = Paths.getItemImage(itemID: id, imageType: imageType.rawValue, parameters: parameters)
         return client.fullURL(with: request)
