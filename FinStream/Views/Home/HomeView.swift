@@ -97,7 +97,7 @@ struct HomeView: View {
         #endif
         // Start before the lazy stack brings the genre row on screen.
         .task(id: DataManager.shared.server) {
-            await genres.load()
+            await genres.load(for: DataManager.shared.server)
         }
         .platformNavigationToolbar()
         #if os(macOS)
