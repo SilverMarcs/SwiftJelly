@@ -12,6 +12,9 @@ struct MediaGrid: View {
         self.onLoadMore = onLoadMore
     }
     
+    /// Items from the end at which the next page is requested. Callers' pages must be larger.
+    static let loadMoreLookahead = 24
+
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: posterWidth), spacing: gridVerticalSpacing)]
     }
@@ -25,7 +28,9 @@ struct MediaGrid: View {
                     }
                     .aspectRatio(2.0 / 3.0, contentMode: .fit)
                     .onAppear {
-                        if item == items.last, let onLoadMore {
+                        // Ask for the next page while the tail is still offscreen, so a
+                        // round trip finishes before the user reaches the end.
+                        if let onLoadMore, items.suffix(Self.loadMoreLookahead).contains(where: { $0.id == item.id }) {
                             onLoadMore()
                         }
                     }

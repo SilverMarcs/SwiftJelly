@@ -17,8 +17,11 @@ class FilteredMediaViewModel {
     var sortOption: MediaSortOption = .none
     
     @ObservationIgnored private let filter: MediaFilter
-    @ObservationIgnored private let pageSize = 18
+    /// Divisible by 2, 3, 4, 6 and 8 columns, and twice `MediaGrid.loadMoreLookahead`.
+    @ObservationIgnored private let pageSize = 48
     @ObservationIgnored private var currentPage = 0
+    /// Unstable orders such as random can repeat an item across pages; `ForEach` needs unique ids.
+    @ObservationIgnored private var loadedIDs: Set<String> = []
     
     init(filter: MediaFilter) {
         self.filter = filter
@@ -38,8 +41,10 @@ class FilteredMediaViewModel {
         
         do {
             let newItems = try await loadItems(page: 0)
+            loadedIDs = []
+            let unique = uniqueItems(from: newItems)
             withAnimation {
-                items = newItems
+                items = unique
             }
             hasNextPage = newItems.count >= pageSize
             currentPage = 1
@@ -57,16 +62,24 @@ class FilteredMediaViewModel {
         
         do {
             let newItems = try await loadItems(page: currentPage)
-            items.append(contentsOf: newItems)
+            items.append(contentsOf: uniqueItems(from: newItems))
             hasNextPage = newItems.count >= pageSize
             currentPage += 1
         } catch {
+            // The page stays pending; the next tail cell to appear asks for it again.
             print("Error loading items: \(error.localizedDescription)")
         }
         
         isLoading = false
     }
     
+    private func uniqueItems(from newItems: [BaseItemDto]) -> [BaseItemDto] {
+        newItems.filter { item in
+            guard let id = item.id else { return true }
+            return loadedIDs.insert(id).inserted
+        }
+    }
+
     private func loadItems(page: Int) async throws -> [BaseItemDto] {
         let context = try JFAPI.getAPIContext()
         var parameters = Paths.GetItemsByUserIDParameters()
