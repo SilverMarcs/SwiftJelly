@@ -14,6 +14,7 @@ extension JFAPI {
         parameters.includeItemTypes = [.movie, .series]
         parameters.isRecursive = true
         parameters.limit = 15
+        parameters.enableTotalRecordCount = false
         parameters.searchTerm = query
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
         return try await send(request, context: context).items ?? []

@@ -37,6 +37,7 @@ extension JFAPI {
         parameters.sortBy = ["Random"]
         parameters.limit = limit
         parameters.enableUserData = true
+        parameters.enableTotalRecordCount = false
         parameters.fields = .cardFields
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
         return try await send(request, context: context).items ?? []

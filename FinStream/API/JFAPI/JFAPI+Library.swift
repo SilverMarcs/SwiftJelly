@@ -58,6 +58,7 @@ extension JFAPI {
         parameters.sortBy = [ItemSortBy.dateCreated.rawValue, ItemSortBy.sortName.rawValue]
         parameters.sortOrder = [.descending, .ascending]
         parameters.limit = limit
+        parameters.enableTotalRecordCount = false
 
         let request = Paths.getItemsByUserID(userID: context.userID, parameters: parameters)
         return try await send(request, context: context).items ?? []

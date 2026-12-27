@@ -119,6 +119,8 @@ class FilteredMediaViewModel {
         
         parameters.limit = pageSize
         parameters.startIndex = page * pageSize
+        // Paging stops on a short page, so the server can skip its COUNT query.
+        parameters.enableTotalRecordCount = false
         
         switch filter {
         case .library(let library):
