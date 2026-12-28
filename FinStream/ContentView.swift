@@ -57,7 +57,7 @@ struct ContentView: View {
                     libraryTabs()
                 }
             }
-            .profileSidebarAccessory()
+            .modifier(ProfileSidebarAccessory())
             .onChange(of: selectedTab) { _, newTab in
                 if newTab == .search {
                     searchFocusRequest += 1
@@ -206,24 +206,31 @@ struct ContentView: View {
     #endif
 }
 
-private extension View {
-    @ViewBuilder
-    func profileSidebarAccessory() -> some View {
+private struct ProfileSidebarAccessory: ViewModifier {
+    #if os(iOS)
+    @Environment(\.colorScheme) private var colorScheme
+    #endif
+
+    func body(content: Content) -> some View {
         #if os(tvOS)
         if #available(tvOS 27.0, *) {
-            tabViewSidebarHeader {
+            content.tabViewSidebarHeader {
                 // No horizontal padding: the button's own highlight insets its
                 // content and lines up with the system sidebar rows.
                 ProfileSidebarButton()
                     .padding(.top, 8)
             }
         } else {
-            self
+            content
         }
         #else
         // Pinned to the bottom of the iPad and Mac sidebar, below the tabs.
-        tabViewSidebarBottomBar {
+        content.tabViewSidebarBottomBar {
             ProfileSidebarButton()
+                #if os(iOS)
+                // The iPad sidebar can retain the appearance it had when it first opened.
+                .environment(\.colorScheme, colorScheme)
+                #endif
         }
         #endif
     }

@@ -56,8 +56,10 @@ struct ProfileSidebarButton: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 12)
             #elseif os(iOS)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 30)
+            .foregroundStyle(Color.primary, Color.primary.opacity(0.72))
+            // Center the avatar on the sidebar icons and align the name with the tab titles.
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .padding(.horizontal, 34)
             #endif
             .contentShape(.rect)
         }
