@@ -17,12 +17,13 @@ import JellyfinAPI
 
     @ObservationIgnored private let serversKey = "SavedServers"
     @ObservationIgnored private let activeServerKey = "ActiveServerID"
+    @ObservationIgnored private let unreadableServersKey = "SavedServers.unreadable"
     @ObservationIgnored private let migrationKey = "DataManager.iCloudMigrated"
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init() {
-        migrateFromICloudIfNeeded()
         loadServers()
+        migrateFromICloudIfNeeded()
     }
 
     var server: Server? {
@@ -55,8 +56,14 @@ import JellyfinAPI
     }
 
     private func loadServers() {
-        if let data = defaults.data(forKey: serversKey),
-           let decoded = try? JSONDecoder().decode([Server].self, from: data) {
+        if let data = defaults.data(forKey: serversKey) {
+            // Decode each server on its own so one unreadable entry doesn't drop the whole list.
+            let decoded = (try? JSONDecoder().decode([LossyServer].self, from: data))?.compactMap(\.server) ?? []
+            let storedCount = (try? JSONSerialization.jsonObject(with: data) as? [Any])?.count
+            // The next save replaces the stored list, so keep the original bytes of anything unread.
+            if decoded.count != storedCount, defaults.data(forKey: unreadableServersKey) == nil {
+                defaults.set(data, forKey: unreadableServersKey)
+            }
             self.servers = decoded
         }
         self.activeServerID = defaults.string(forKey: activeServerKey) ?? servers.first?.id
@@ -70,16 +77,44 @@ import JellyfinAPI
         defaults.set(activeServerID, forKey: activeServerKey)
     }
 
+    /// Servers used to live in iCloud key-value storage; copy them over once. The store answers
+    /// through a synchronous call to its daemon, which held up the first frame (indefinitely when
+    /// the daemon doesn't answer), so it is read off the main thread and only when a key is missing.
     private func migrateFromICloudIfNeeded() {
         guard !defaults.bool(forKey: migrationKey) else { return }
-        let kvs = NSUbiquitousKeyValueStore.default
-        kvs.synchronize()
-        if defaults.data(forKey: serversKey) == nil, let data = kvs.data(forKey: serversKey) {
-            defaults.set(data, forKey: serversKey)
+        guard defaults.data(forKey: serversKey) == nil || defaults.string(forKey: activeServerKey) == nil else {
+            defaults.set(true, forKey: migrationKey)
+            return
         }
-        if defaults.string(forKey: activeServerKey) == nil, let active = kvs.string(forKey: activeServerKey) {
+        let serversKey = serversKey
+        let activeServerKey = activeServerKey
+        Task.detached(priority: .utility) {
+            let kvs = NSUbiquitousKeyValueStore.default
+            kvs.synchronize()
+            let data = kvs.data(forKey: serversKey)
+            let active = kvs.string(forKey: activeServerKey)
+            await self.finishICloudMigration(serversData: data, activeServerID: active)
+        }
+    }
+
+    private func finishICloudMigration(serversData: Data?, activeServerID active: String?) {
+        if defaults.data(forKey: serversKey) == nil, let serversData {
+            defaults.set(serversData, forKey: serversKey)
+        }
+        if defaults.string(forKey: activeServerKey) == nil, let active {
             defaults.set(active, forKey: activeServerKey)
         }
         defaults.set(true, forKey: migrationKey)
+        // Servers added while the store was being read take precedence.
+        if servers.isEmpty { loadServers() }
+    }
+}
+
+/// Decodes to nil instead of failing, so `[LossyServer]` keeps every server that still reads.
+private struct LossyServer: Decodable {
+    let server: Server?
+
+    init(from decoder: Decoder) throws {
+        server = try? Server(from: decoder)
     }
 }
