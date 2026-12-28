@@ -17,6 +17,7 @@ import JellyfinAPI
 
     @ObservationIgnored private let serversKey = "SavedServers"
     @ObservationIgnored private let activeServerKey = "ActiveServerID"
+    @ObservationIgnored private let unreadableServersKey = "SavedServers.unreadable"
     @ObservationIgnored private let migrationKey = "DataManager.iCloudMigrated"
     @ObservationIgnored private let defaults = UserDefaults.standard
 
@@ -55,8 +56,14 @@ import JellyfinAPI
     }
 
     private func loadServers() {
-        if let data = defaults.data(forKey: serversKey),
-           let decoded = try? JSONDecoder().decode([Server].self, from: data) {
+        if let data = defaults.data(forKey: serversKey) {
+            // Decode each server on its own so one unreadable entry doesn't drop the whole list.
+            let decoded = (try? JSONDecoder().decode([LossyServer].self, from: data))?.compactMap(\.server) ?? []
+            let storedCount = (try? JSONSerialization.jsonObject(with: data) as? [Any])?.count
+            // The next save replaces the stored list, so keep the original bytes of anything unread.
+            if decoded.count != storedCount, defaults.data(forKey: unreadableServersKey) == nil {
+                defaults.set(data, forKey: unreadableServersKey)
+            }
             self.servers = decoded
         }
         self.activeServerID = defaults.string(forKey: activeServerKey) ?? servers.first?.id
@@ -100,5 +107,14 @@ import JellyfinAPI
         defaults.set(true, forKey: migrationKey)
         // Servers added while the store was being read take precedence.
         if servers.isEmpty { loadServers() }
+    }
+}
+
+/// Decodes to nil instead of failing, so `[LossyServer]` keeps every server that still reads.
+private struct LossyServer: Decodable {
+    let server: Server?
+
+    init(from decoder: Decoder) throws {
+        server = try? Server(from: decoder)
     }
 }
