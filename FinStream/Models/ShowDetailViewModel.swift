@@ -13,6 +13,12 @@ class ShowDetailViewModel {
     func applyUserData(_ data: UserItemDataDto) {
         show.userData = data
     }
+
+    /// The carousel keeps this model across slides, so adopt a newer copy of its item.
+    func adopt(_ item: BaseItemDto) {
+        guard item.id == show.id, item != show else { return }
+        show = item
+    }
     
     // Seasons / Episodes
     private(set) var seasons: [BaseItemDto] = []
@@ -29,6 +35,8 @@ class ShowDetailViewModel {
     // Next Episode / play button
     private(set) var nextEpisode: BaseItemDto? = nil
     private(set) var hasResolvedNextEpisode = false
+    /// The carousel's last load finished with an episode to play.
+    private var hasLoadedNextEpisode = false
     
     // Loading states
     var isLoading: Bool = false
@@ -66,8 +74,16 @@ class ShowDetailViewModel {
         self.seriesID = (item.type == .episode ? item.seriesID : nil) ?? item.id ?? ""
     }
 
+    /// For the carousel: load once, then keep the episode until `refreshAll` (e.g. after playback).
+    /// A load that was cancelled or found nothing runs again next time.
+    func loadNextEpisodeIfNeeded() async {
+        guard !hasLoadedNextEpisode else { return }
+        await refreshAll()
+    }
+
     func refreshAll() async {
         guard !seriesID.isEmpty else { return }
+        hasLoadedNextEpisode = false
         if carousel {
             await refreshProgress()
             return
@@ -127,7 +143,10 @@ class ShowDetailViewModel {
             guard token == progressID, !Task.isCancelled else { return }
             withAnimation { nextEpisode = target }
         }
-        guard !carousel else { return }
+        guard !carousel else {
+            hasLoadedNextEpisode = target != nil
+            return
+        }
         let current = seasons.first { $0.id == selectedSeason?.id }
         let preferred = seasons.first { $0.id == target?.seasonID }
         // Keep the picker stable during a watched action or a manual season change.
