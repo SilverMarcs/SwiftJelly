@@ -10,6 +10,7 @@ import JellyfinAPI
 
 struct HomeHeroView: View {
     @State private var viewModel = HomeHeroViewModel()
+    @State private var showModels = ShowHeroModels()
 
     @Binding var showScrollEffect: Bool
 
@@ -37,6 +38,7 @@ struct HomeHeroView: View {
                 #endif
             }
         }
+        .environment(\.showHeroModels, showModels)
         .task {
             await viewModel.load()
         }
