@@ -56,6 +56,10 @@ struct SettingsView: View {
             }
             #endif
 
+            Section {
+                SupportButton(appName: "FinStream")
+            }
+
             Section("Images") {
                 CacheManagerView()
             }

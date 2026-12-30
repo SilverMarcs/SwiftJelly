@@ -47,6 +47,7 @@ struct FinStreamApp: App {
     }
     
     init() {
+        TipStore.start()
         AVPlayer.isObservationEnabled = true
         #if !os(macOS)
         // Only the category is set at launch, off the main thread: both calls block, and activating

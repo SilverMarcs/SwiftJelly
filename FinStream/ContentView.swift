@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var dataManager = DataManager.shared
     @State private var playbackManager = PlaybackManager.shared
     @State private var searchFocusRequest = 0
+    @State private var showTipPrompt = false
 
     #if os(iOS)
     @Namespace private var detailZoomNamespace
@@ -91,8 +92,12 @@ struct ContentView: View {
             #if os(iOS)
             .tabBarMinimizeBehavior(.never)
             #endif
-            #if !os(macOS)
-            .fullScreenCover(isPresented: $playbackManager.isPlayerPresented) {
+            #if os(macOS)
+            .onChange(of: playbackManager.completedItemID) { _, id in
+                if id != nil { presentTipIfReady() }
+            }
+            #else
+            .fullScreenCover(isPresented: $playbackManager.isPlayerPresented, onDismiss: presentTipIfReady) {
                 #if os(tvOS)
                 AVMediaPlayerViewTVOS()
                     .ignoresSafeArea()
@@ -103,10 +108,29 @@ struct ContentView: View {
                 #endif
             }
             #endif
+            .onChange(of: playbackManager.isPlayerPresented) { _, playing in
+                if playing { showTipPrompt = false }
+            }
+            .tipPrompt(appName: "FinStream", isPresented: $showTipPrompt)
             #if os(iOS)
             .environment(\.detailZoomNamespace, detailZoomNamespace)
             .environment(\.playerZoomNamespace, playerZoomNamespace)
             #endif
+        }
+    }
+
+    private func presentTipIfReady() {
+        guard let id = playbackManager.completedItemID, playbackManager.viewModel == nil else { return }
+        playbackManager.completedItemID = nil
+        guard TipStore.canPrompt else { return }
+        let key = "tipFirstCompletedItemID"
+        let defaults = UserDefaults.standard
+        if let previous = defaults.string(forKey: key) {
+            guard previous != id else { return }
+            defaults.removeObject(forKey: key)
+            showTipPrompt = true
+        } else {
+            defaults.set(id, forKey: key)
         }
     }
 

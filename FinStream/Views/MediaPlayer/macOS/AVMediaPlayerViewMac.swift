@@ -62,7 +62,7 @@ struct AVMediaPlayerViewMac: View {
             else if phase == .active { playbackManager.viewModel?.didBecomeActive() }
         }
         .onDisappear {
-            playbackManager.endPlayback()
+            playbackManager.playerDidDisappear()
         }
     }
 

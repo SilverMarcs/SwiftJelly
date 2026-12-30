@@ -22,6 +22,7 @@ import AVFoundation
 
     /// Whether the player UI should be presented (non-macOS platforms).
     var isPlayerPresented = false
+    var completedItemID: String?
 
     #if os(iOS)
     var zoomSourceID = ""
@@ -32,6 +33,7 @@ import AVFoundation
     ///   - item: The item to play.
     ///   - refresh: An optional closure to call when playback ends.
     func startPlayback(for item: BaseItemDto, refresh: (() async -> Void)? = nil) {
+        completedItemID = nil
         // If the same item is already loaded, just resume playback
         if let currentViewModel = viewModel, currentViewModel.item.id == item.id {
             currentViewModel.player?.play()
@@ -64,9 +66,21 @@ import AVFoundation
     /// Called when the player UI goes away. A video floating in Picture in
     /// Picture keeps playing; anything else ends playback.
     func playerDidDisappear() {
+        guard let viewModel else { return }
         #if os(iOS) || os(tvOS)
-        if viewModel?.playerHost.isPictureInPictureActive == true { return }
+        if viewModel.playerHost.isPictureInPictureActive { return }
         #endif
+        // Capture progress before stop() clears the player. Autoplay replaces
+        // the item in place, so only a return to browsing can qualify.
+        let duration = viewModel.durationSeconds
+        let position = viewModel.currentSeconds
+        let credits = viewModel.creditsStartSeconds ?? 0
+        if !viewModel.isAutoLoadingNext, !viewModel.isLoading, viewModel.errorDescription == nil,
+           viewModel.item.type == .movie || viewModel.item.type == .episode,
+           duration.isFinite, duration > 0, position.isFinite,
+           position >= 0.9 * duration || (credits > 0 && position >= credits) {
+            completedItemID = viewModel.item.id
+        }
         endPlayback()
     }
     
